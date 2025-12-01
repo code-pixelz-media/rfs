@@ -97,6 +97,11 @@ defined('ABSPATH') || exit;
                 ?>
 			</option> -->
             <?php
+            if (count($group_courses) > 1) : ?>
+                <option value="all"><?php esc_html_e('All', 'wdm_ld_group'); ?></option>
+            <?php endif; ?>
+            ?>
+            <?php
             foreach ($group_courses as $group_course) {
                 $demo_title   = get_post($group_course);
                 $course_title = $demo_title->post_title;
@@ -123,6 +128,30 @@ defined('ABSPATH') || exit;
             );
             ?>
 			" />
+
+
+
+        <input
+            type="button"
+            id="wdm_ldgr_show_report"
+            class="ldgr-bg-color download-user-report"
+            name="wdm_ldgr_show_report"
+            data-group_id="<?php echo $group_id; ?>"
+            value="
+			<?php
+            echo esc_html(
+                apply_filters(
+                    'wdm_ldgr_show_report_button_label',
+                    __('Download report', 'wdm_ld_group')
+                )
+            );
+            ?>
+			" />
+
+        <!-- <a href="#" class="download-user-report" data-group_id="<?php //echo $group_id; 
+                                                                        ?>"><?php //esc_html_e('Download report', 'wdm_ld_group'); 
+                                                                            ?></a> -->
+
     </div>
     <?php
     // check if the course has a certificate associated with it.

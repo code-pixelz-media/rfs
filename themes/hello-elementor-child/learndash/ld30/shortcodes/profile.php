@@ -101,8 +101,12 @@ endif; ?>
                          */
                         if (current_user_can('read') && isset($shortcode_atts['profile_link']) && true === (bool) $shortcode_atts['profile_link'] && apply_filters('learndash_show_profile_link', $shortcode_atts['profile_link'])):
                         ?>
+                            <!-- <a class="ld-profile-edit-link"
+                                href='<?php //echo esc_url(get_edit_user_link()); 
+                                        ?>'><?php //esc_html_e('Edit profile', 'learndash'); 
+                                            ?></a> -->
                             <a class="ld-profile-edit-link"
-                                href='<?php echo esc_url(get_edit_user_link()); ?>'><?php esc_html_e('Edit profile', 'learndash'); ?></a>
+                                href='<?php echo get_home_url() . '/edit-profile'; ?>'><?php esc_html_e('Edit profile', 'learndash'); ?></a>
                         <?php endif; ?>
 
 

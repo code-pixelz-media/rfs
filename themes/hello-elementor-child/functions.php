@@ -1,30 +1,73 @@
 <?php
 // Enqueue parent and child theme styles
-function hello_elementor_child_enqueue_styles()
+function hello_elementor_child_enqueue_assets()
 {
-    wp_enqueue_style('hello-elementor-parent', get_template_directory_uri() . '/style.css');
-    wp_enqueue_style('hello-elementor-child', get_stylesheet_uri(), array('hello-elementor-parent'), time());
+    // Enqueue parent theme's style.css
+    wp_enqueue_style(
+        'hello-elementor-parent',
+        get_template_directory_uri() . '/style.css',
+        array(),
+        wp_get_theme()->parent()->get('Version')
+    );
+
+    // Enqueue child theme's style.css
+    wp_enqueue_style(
+        'hello-elementor-child',
+        get_stylesheet_uri(),
+        array('hello-elementor-parent'),
+        wp_get_theme()->get('Version')
+    );
+
+    // Enqueue FontAwesome
     wp_enqueue_style(
         'child-fontawesome',
         get_stylesheet_directory_uri() . '/fonts/fontawesome/css/all.css',
-        array()
+        array(),
+        '6.5.1'
     );
+
+    // Enqueue custom rfs-style.css
+    wp_enqueue_style(
+        'rfs-style',
+        get_stylesheet_directory_uri() . '/assets/css/rfs-style.css',
+        array(),
+        time()
+    );
+
+    // Enqueue custom org-style.css
     wp_enqueue_style(
         'organization-style',
         get_stylesheet_directory_uri() . '/assets/css/org-style.css',
         array(),
-        time()
+        wp_get_theme()->get('Version')
     );
-    wp_enqueue_script('rfs-custom-js', get_stylesheet_directory_uri() . '/assets/rfs.js', array('jquery'), time());
 
-    // Localize script for AJAX
+
+
+    // Enqueue rfs.js (depends on jQuery)
+    wp_enqueue_script(
+        'rfs-custom-js',
+        get_stylesheet_directory_uri() . '/assets/rfs.js',
+        array('jquery'),
+        time(),
+        true
+    );
+
+    // Localize rfs-custom-js for AJAX
     wp_localize_script('rfs-custom-js', 'rfs_ajax', array(
         'ajax_url' => admin_url('admin-ajax.php'),
         'nonce' => wp_create_nonce('rfs_load_more_nonce')
     ));
-}
-add_action('wp_enqueue_scripts', 'hello_elementor_child_enqueue_styles');
 
+    wp_enqueue_script(
+        'rfs-asset-js',
+        get_stylesheet_directory_uri() . '/assets/js/script.js',
+        array('jquery'),
+        time(),
+        true
+    );
+}
+add_action('wp_enqueue_scripts', 'hello_elementor_child_enqueue_assets');
 // SLICK CAROUSEL   
 function custom_enqueue_slick_slider_assets()
 {
@@ -35,6 +78,36 @@ function custom_enqueue_slick_slider_assets()
 }
 add_action('wp_enqueue_scripts', 'custom_enqueue_slick_slider_assets');
 
+
+function mychildtheme_enqueue_swiper()
+{
+    // Swiper CSS
+    wp_enqueue_style(
+        'swiper-css',
+        'https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css',
+        array(),
+        '11.0.0',
+    );
+
+    // Swiper JS
+    wp_enqueue_script(
+        'swiper-js',
+        'https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js',
+        array('jquery'),
+        '11.0.0',
+        true
+    );
+
+    // Optional: enqueue your custom swiper init file
+    // wp_enqueue_script(
+    //     'swiper-init',
+    //     get_stylesheet_directory_uri() . '/assets/js/swiper-init.js',
+    //     array('swiper-js'),
+    //     '1.0.0',
+    //     true
+    // );
+}
+add_action('wp_enqueue_scripts', 'mychildtheme_enqueue_swiper');
 
 
 //SHORTCODE FOR SINGLE COURSE META
@@ -177,11 +250,126 @@ function rfs_course_meta_shortcode()
     </div>
 
 
-<?php
+    <?php
     $output = ob_get_contents();
     ob_get_clean();
     return $output;
 }
+
+// Add company logo upload option
+
+// Show Group Logo at the TOP of LearnDash Profile
+add_filter('learndash_content_before_profile', 'simple_group_logo_before_profile');
+function simple_group_logo_before_profile($content)
+{
+    if (!is_user_logged_in())
+        return $content;
+
+    $user_id = get_current_user_id();
+    $groups = learndash_get_user_groups($user_id);
+
+    if (empty($groups))
+        return $content;
+
+    $group_id = $groups[0];
+    $logo_id = get_post_thumbnail_id($group_id);
+
+    if ($logo_id) {
+        $logo = wp_get_attachment_image($logo_id, 'medium', false, [
+            'style' => 'max-width:150px; height:auto; display:block; margin:0 auto 15px;'
+        ]);
+        $content = '<div style="text-align:center;">' . $logo . '</div>' . $content;
+    }
+
+    return $content;
+}
+
+//Group image/ logo in profile page
+
+add_shortcode('rfs_group_logo_img', 'rfs_group_logo_img_shortcode');
+function rfs_group_logo_img_shortcode()
+{
+    ob_start();
+
+
+    // get random group name and image 
+    $user_id = get_current_user_id();
+
+
+    if (!is_user_logged_in()) {
+        $group_id = isset($_GET['group_id']) ? intval($_GET['group_id']) : 0;
+    } else {
+        // Try to get administrator group IDs first
+        $groups = learndash_get_administrators_group_ids($user_id);
+
+        // If the user is not an admin/leader, check if they're a group member
+        if (empty($groups)) {
+            $groups = learndash_get_users_group_ids($user_id);
+        }
+
+        // Use the first group ID found
+        $group_id = !empty($groups) ? $groups[0] : 0;
+    }
+
+    // var_dump($group_id);
+
+    $group_name = get_the_title($group_id);
+    $group_image = get_the_post_thumbnail_url($group_id);
+
+    if (empty($group_image)) {
+        $plugin_asset_path = WP_PLUGIN_DIR . '/ld-group-registration/assets/images/no_image.png';
+
+        if (file_exists($plugin_asset_path)) {
+            // Use plugin asset if plugin is present
+            $group_image = plugins_url('ld-group-registration/assets/images/no_image.png');
+        } elseif (file_exists(get_stylesheet_directory() . '/images/no_image.png')) {
+            // Fallback to child-theme image
+            $group_image = get_stylesheet_directory_uri() . '/images/no_image.png';
+        } elseif (file_exists(get_template_directory() . '/images/no_image.png')) {
+            // Fallback to parent theme image
+            $group_image = get_template_directory_uri() . '/images/no_image.png';
+        } else {
+            // Final generic WP fallback
+            $group_image = includes_url('images/media/default.png');
+        }
+    }
+    if (!empty($group_name) && !empty($group_image)) {
+    ?>
+        <div class="rfs-group-logo-img">
+            <div class="rfs-group-logo-avatar">
+                <?php
+                echo '<img src="' . esc_url($group_image) . '" alt="Group Image"/>';
+                ?>
+            </div>
+            <div class="rfs-group-logo-name">
+                <p><?php echo $group_name; ?></p>
+            </div>
+            <div class="rfs-team-name">
+                <p><?php echo esc_html(get_user_meta($user_id, 'team', true)); ?></p>
+            </div>
+
+        </div>
+
+    <?php
+    } else {
+    ?>
+        <div class="rfs-group-logo-img">
+            <div class="rfs-group-logo-avatar">
+                <?php
+                echo '<img src="' . esc_url($group_image) . '" alt="Group Image"/>';
+                ?>
+            </div>
+            <div class="rfs-group-logo-name">
+                <p>Group Name</p>
+            </div>
+        </div>
+    <?php
+    }
+    $output = ob_get_contents();
+    ob_get_clean();
+    return $output;
+}
+
 
 /**
  * Get number of lessons associated with a LearnDash course.
@@ -264,7 +452,7 @@ function rfs_single_course_gallery_shortcode()
     <div class="rfs-single-course-gallery">
         <div class="rfs-main-slider">
             <?php foreach ($gallery_images as $image_id):
-                $image_url = wp_get_attachment_image_url($image_id, 'large');
+                $image_url = wp_get_attachment_image_url($image_id, 'full');
                 $image_alt = get_post_meta($image_id, '_wp_attachment_image_alt', true);
                 $image_title = get_the_title($image_id);
 
@@ -279,7 +467,7 @@ function rfs_single_course_gallery_shortcode()
 
         <div class="rfs-thumb-slider">
             <?php foreach ($gallery_images as $image_id):
-                $thumb_url = wp_get_attachment_image_url($image_id, 'thumbnail');
+                $thumb_url = wp_get_attachment_image_url($image_id, 'full');
                 $image_alt = get_post_meta($image_id, '_wp_attachment_image_alt', true);
                 $image_title = get_the_title($image_id);
 
@@ -712,9 +900,10 @@ function rfs_product_list_shortcode($atts)
         'orderby' => 'date',
         'order' => 'DESC',
         'pagination' => 'true',
-        'load_more_text' => 'Load More Products',
+        'load_more_text' => 'View all courses',
         'category' => '', // Product category slug
-        'featured' => 'false' // Show only featured products
+        'featured' => 'false', // Show only featured products
+        'filter' => 'false' // Show category filter sidebar
     ), $atts, 'rfs_product_list');
 
     $paged = (get_query_var('paged')) ? get_query_var('paged') : 1;
@@ -765,27 +954,91 @@ function rfs_render_product_grid($product_query, $atts, $instance_id)
     ob_start();
     ?>
 
-    <div class="rfs-product-container rfs-course-container" data-instance="<?php echo esc_attr($instance_id); ?>">
-        <div class="rfs-product-grid rfs-course-grid rfs-post-grid" id="<?php echo esc_attr($instance_id); ?>">
-            <?php echo rfs_render_product_items($product_query); ?>
-        </div>
+    <div class="rfs-product-container rfs-course-container <?php echo ($atts['filter'] === 'true') ? 'rfs-with-filter' : ''; ?>"
+        data-instance="<?php echo esc_attr($instance_id); ?>">
 
-        <?php if ($atts['pagination'] === 'true' && $product_query->max_num_pages > 1): ?>
-            <div class="rfs-load-more-container">
-                <button class="rfs-btn rfs-load-more-btn rfs-load-more-products-btn" data-page="1"
-                    data-max-pages="<?php echo esc_attr($product_query->max_num_pages); ?>"
-                    data-posts-per-page="<?php echo esc_attr($atts['posts_per_page']); ?>"
-                    data-orderby="<?php echo esc_attr($atts['orderby']); ?>"
-                    data-order="<?php echo esc_attr($atts['order']); ?>"
-                    data-post-type="<?php echo esc_attr($atts['post_type']); ?>"
-                    data-category="<?php echo esc_attr($atts['category']); ?>"
-                    data-featured="<?php echo esc_attr($atts['featured']); ?>"
-                    data-target="<?php echo esc_attr($instance_id); ?>">
-                    <?php echo esc_html($atts['load_more_text']); ?>
-                </button>
-                <div class="rfs-loading" style="display: none;">Loading...</div>
+        <?php if ($atts['filter'] === 'true'): ?>
+            <!-- Category Filter Sidebar -->
+            <div class="rfs-product-filter-sidebar">
+                <h3>Categories</h3>
+                <div class="rfs-category-filters">
+                    <label class="rfs-filter-item">
+                        <input type="radio" name="rfs_category_filter_<?php echo esc_attr($instance_id); ?>" value="" checked>
+                        <span>All Categories</span>
+                    </label>
+                    <?php
+                    // Get all product categories
+                    $categories = get_terms(array(
+                        'taxonomy' => 'product_cat',
+                        'hide_empty' => true,
+                        'parent' => 0 // Only top-level categories
+                    ));
+
+                    if (!empty($categories) && !is_wp_error($categories)):
+                        foreach ($categories as $category): ?>
+                            <label class="rfs-filter-item">
+                                <input type="radio" name="rfs_category_filter_<?php echo esc_attr($instance_id); ?>"
+                                    value="<?php echo esc_attr($category->slug); ?>">
+                                <span><?php echo esc_html($category->name); ?> (<?php echo esc_html($category->count); ?>)</span>
+                            </label>
+                    <?php endforeach;
+                    endif; ?>
+                </div>
             </div>
         <?php endif; ?>
+
+        <div class="rfs-product-content">
+            <div class="rfs-product-grid rfs-course-grid rfs-post-grid" id="<?php echo esc_attr($instance_id); ?>">
+                <?php echo rfs_render_product_items($product_query); ?>
+            </div>
+
+            <?php
+            // Check conditions to show/hide load more button
+            $show_load_more = false;
+            $posts_per_page = intval($atts['posts_per_page']);
+            $total_found = $product_query->found_posts;
+
+            // Show load more button only if:
+            // 1. Pagination is enabled
+            // 2. Posts per page is not -1 (show all)
+            // 3. Posts per page is less than total found posts
+            // 4. There are more pages available
+            if (
+                $atts['pagination'] === 'true' &&
+                $posts_per_page !== -1 &&
+                $posts_per_page < $total_found &&
+                $product_query->max_num_pages > 1
+            ):
+                $show_load_more = true;
+            endif;
+            ?>
+
+            <?php if ($show_load_more): ?>
+                <div class="rfs-load-more-container">
+                    <button class="rfs-btn rfs-load-more-btn rfs-load-more-products-btn" data-page="1"
+                        data-max-pages="<?php echo esc_attr($product_query->max_num_pages); ?>"
+                        data-posts-per-page="<?php echo esc_attr($atts['posts_per_page']); ?>"
+                        data-orderby="<?php echo esc_attr($atts['orderby']); ?>"
+                        data-order="<?php echo esc_attr($atts['order']); ?>"
+                        data-post-type="<?php echo esc_attr($atts['post_type']); ?>"
+                        data-category="<?php echo esc_attr($atts['category']); ?>"
+                        data-featured="<?php echo esc_attr($atts['featured']); ?>"
+                        data-filter="<?php echo esc_attr($atts['filter']); ?>"
+                        data-target="<?php echo esc_attr($instance_id); ?>">
+                        <?php echo esc_html($atts['load_more_text']); ?>
+                    </button>
+                    <div class="rfs-loading" style="display: none;">Loading...</div>
+                </div>
+            <?php else: ?>
+                <?php
+                // Only show "View all courses" link if posts_per_page is not -1 and there are actually more products
+                if ($posts_per_page !== -1 && $posts_per_page < $total_found): ?>
+                    <div class="rfs-load-more-container">
+                        <a href="/shop" class="rfs-btn"><?php echo esc_html($atts['load_more_text']); ?></a>
+                    </div>
+                <?php endif; ?>
+            <?php endif; ?>
+        </div>
     </div>
 
     <?php
@@ -829,6 +1082,23 @@ function rfs_render_product_items($product_query)
             // Fallback image
             if (empty($product_image)) {
                 $product_image = wc_placeholder_img_src('full');
+            }
+
+            $course_duration_seconds = get_post_meta($product_id, '_learndash_course_grid_duration', true);
+            if (!empty($course_duration_seconds) && is_numeric($course_duration_seconds)) {
+                $duration_minutes = round($course_duration_seconds / 60);
+                if ($duration_minutes < 60) {
+                    $course_duration = $duration_minutes . ' min' . ($duration_minutes != 1 ? 's' : '');
+                } else {
+                    $hours = floor($duration_minutes / 60);
+                    $remaining_minutes = $duration_minutes % 60;
+                    $course_duration = $hours . ' hr' . ($hours != 1 ? 's' : '');
+                    if ($remaining_minutes > 0) {
+                        $course_duration .= ' ' . $remaining_minutes . ' min' . ($remaining_minutes != 1 ? 's' : '');
+                    }
+                }
+            } else {
+                $course_duration = 'N/A';
             }
     ?>
             <div class="rfs-product-card rfs-course-card rfs-post-card">
@@ -877,6 +1147,8 @@ function rfs_render_product_items($product_query)
                     <!-- Meta (Price) -->
                     <div class="rfs-product-meta rfs-course-meta rfs-post-meta">
                         <span class="rfs-product-price rfs-course-price"><?php echo $product_price; ?></span>
+                        <span class="rfs-product-duration rfs-course-duration"><span class="rfs-duration-label">Duration:</span> <i
+                                class="fa-regular fa-clock"></i><?php echo $course_duration; ?></span>
                     </div>
 
                     <!-- Add to Cart Button -->
@@ -922,6 +1194,7 @@ function rfs_load_more_products_handler()
     $post_type = sanitize_text_field($_POST['post_type']);
     $category = sanitize_text_field($_POST['category']);
     $featured = sanitize_text_field($_POST['featured']);
+    $filter_category = isset($_POST['filter_category']) ? sanitize_text_field($_POST['filter_category']) : '';
 
     $args = array(
         'post_type' => $post_type,
@@ -932,13 +1205,14 @@ function rfs_load_more_products_handler()
         'paged' => $page + 1
     );
 
-    // Add category filter if specified
-    if (!empty($category)) {
+    // Add category filter if specified (either from shortcode or filter)
+    $category_to_filter = !empty($filter_category) ? $filter_category : $category;
+    if (!empty($category_to_filter)) {
         $args['tax_query'] = array(
             array(
                 'taxonomy' => 'product_cat',
                 'field' => 'slug',
-                'terms' => $category
+                'terms' => $category_to_filter
             )
         );
     }
@@ -976,6 +1250,71 @@ function rfs_load_more_courses_handler_script()
     ?>
     <script>
         jQuery(document).ready(function($) {
+            // Handle category filter change
+            $(document).on('change', 'input[name^="rfs_category_filter_"]', function() {
+                var $filter = $(this);
+                var $container = $filter.closest('.rfs-product-container');
+                var $grid = $container.find('.rfs-product-grid');
+                var $loadMoreBtn = $container.find('.rfs-load-more-btn');
+                var instanceId = $container.data('instance');
+                var selectedCategory = $filter.val();
+
+                // Show loading
+                $grid.html('<div class="rfs-loading-products">Loading courses...</div>');
+
+                // Reset load more button
+                $loadMoreBtn.data('page', 1);
+
+                // Get filter parameters
+                var posts_per_page = $loadMoreBtn.data('posts-per-page');
+                var orderby = $loadMoreBtn.data('orderby');
+                var order = $loadMoreBtn.data('order');
+                var post_type = $loadMoreBtn.data('post-type');
+                var featured = $loadMoreBtn.data('featured');
+
+                // AJAX request to filter products
+                $.ajax({
+                    url: rfs_ajax.ajax_url,
+                    type: 'POST',
+                    data: {
+                        action: 'rfs_filter_products',
+                        filter_category: selectedCategory,
+                        posts_per_page: posts_per_page,
+                        orderby: orderby,
+                        order: order,
+                        post_type: post_type,
+                        featured: featured,
+                        nonce: rfs_ajax.nonce
+                    },
+                    success: function(response) {
+                        if (response.success && response.data.html) {
+                            $grid.html(response.data.html);
+
+                            // Update load more button
+                            $loadMoreBtn.data('max-pages', response.data.max_pages);
+                            $loadMoreBtn.data('category', selectedCategory);
+
+                            if (response.data.has_more) {
+                                $loadMoreBtn.show();
+                            } else {
+                                $loadMoreBtn.hide();
+                            }
+                        } else {
+                            $grid.html(
+                                '<div class="rfs-no-products"><p>No products found in this category.</p></div>'
+                            );
+                            $loadMoreBtn.hide();
+                        }
+                    },
+                    error: function() {
+                        $grid.html(
+                            '<div class="rfs-no-products"><p>Error loading products. Please try again.</p></div>'
+                        );
+                        $loadMoreBtn.hide();
+                    }
+                });
+            });
+
             // Handle load more button click
             $(document).on('click', '.rfs-load-more-btn', function(e) {
                 e.preventDefault();
@@ -994,6 +1333,10 @@ function rfs_load_more_courses_handler_script()
                 var postType = $button.data('post-type');
                 var category = $button.data('category') || '';
                 var featured = $button.data('featured') || '';
+
+                // Get selected filter category if exists
+                var $selectedFilter = $container.find('input[name^="rfs_category_filter_"]:checked');
+                var filterCategory = $selectedFilter.length ? $selectedFilter.val() : '';
 
                 // Determine action based on button class
                 var ajaxAction = 'rfs_load_more_courses';
@@ -1018,6 +1361,7 @@ function rfs_load_more_courses_handler_script()
                         post_type: postType,
                         category: category,
                         featured: featured,
+                        filter_category: filterCategory,
                         nonce: rfs_ajax.nonce
                     },
                     success: function(response) {
@@ -1032,13 +1376,15 @@ function rfs_load_more_courses_handler_script()
                             if (response.has_more) {
                                 $button.show();
                             } else {
-                                var itemType = ajaxAction === 'rfs_load_more_products' ? 'products' : 'courses';
+                                var itemType = ajaxAction === 'rfs_load_more_products' ?
+                                    'products' : 'courses';
                                 $button.text('No more ' + itemType).prop('disabled', true);
                                 $button.show();
                             }
                         } else {
                             // No more items
-                            var itemType = ajaxAction === 'rfs_load_more_products' ? 'products' : 'courses';
+                            var itemType = ajaxAction === 'rfs_load_more_products' ? 'products' :
+                                'courses';
                             $button.text('No more ' + itemType).prop('disabled', true);
                             $button.show();
                         }
@@ -1047,7 +1393,8 @@ function rfs_load_more_courses_handler_script()
                     },
                     error: function(xhr, status, error) {
                         console.log('AJAX Error:', error);
-                        var itemType = ajaxAction === 'rfs_load_more_products' ? 'products' : 'courses';
+                        var itemType = ajaxAction === 'rfs_load_more_products' ? 'products' :
+                            'courses';
                         $button.text('Error loading ' + itemType).addClass('error');
                         $button.show();
                         $loading.hide();
@@ -1057,6 +1404,75 @@ function rfs_load_more_courses_handler_script()
         });
     </script>
 <?php
+}
+
+// AJAX handler for filtering products
+add_action('wp_ajax_rfs_filter_products', 'rfs_filter_products_handler');
+add_action('wp_ajax_nopriv_rfs_filter_products', 'rfs_filter_products_handler');
+
+function rfs_filter_products_handler()
+{
+    // Verify nonce
+    if (!wp_verify_nonce($_POST['nonce'], 'rfs_load_more_nonce')) {
+        wp_send_json_error('Security check failed');
+        return;
+    }
+
+    $posts_per_page = intval($_POST['posts_per_page']);
+    $orderby = sanitize_text_field($_POST['orderby']);
+    $order = sanitize_text_field($_POST['order']);
+    $post_type = sanitize_text_field($_POST['post_type']);
+    $featured = sanitize_text_field($_POST['featured']);
+    $filter_category = isset($_POST['filter_category']) ? sanitize_text_field($_POST['filter_category']) : '';
+
+    $args = array(
+        'post_type' => $post_type,
+        'posts_per_page' => $posts_per_page,
+        'orderby' => $orderby,
+        'order' => $order,
+        'post_status' => 'publish',
+        'paged' => 1
+    );
+
+    // Add category filter if specified
+    if (!empty($filter_category)) {
+        $args['tax_query'] = array(
+            array(
+                'taxonomy' => 'product_cat',
+                'field' => 'slug',
+                'terms' => $filter_category
+            )
+        );
+    }
+
+    // Add featured products filter if specified
+    if ($featured === 'true') {
+        $args['meta_query'] = array(
+            array(
+                'key' => '_featured',
+                'value' => 'yes'
+            )
+        );
+    }
+
+    $product_query = new WP_Query($args);
+
+    // Check if load more should be shown
+    $total_found = $product_query->found_posts;
+    $has_more = ($posts_per_page !== -1 && $posts_per_page < $total_found && $product_query->max_num_pages > 1);
+
+    $response = array(
+        'html' => '',
+        'max_pages' => $product_query->max_num_pages,
+        'has_more' => $has_more
+    );
+
+    if ($product_query->have_posts()) {
+        $response['html'] = rfs_render_product_items($product_query);
+    }
+
+    wp_reset_postdata();
+    wp_send_json_success($response);
 }
 
 
@@ -1193,6 +1609,7 @@ function rfs_similar_courses_shortcode($atts)
     ob_start();
     $rendered_any = false;
 ?>
+    <h3>Similar Courses</h3>
     <div class="rfs-course-container rfs-similar-container">
         <?php foreach ($terms as $term): ?>
             <?php
@@ -1350,26 +1767,49 @@ function rfs_similar_courses_shortcode($atts)
 }
 
 
-
 add_shortcode('rfs_menu_dropdown', 'rfs_menu_dropdown_function');
 function rfs_menu_dropdown_function()
 {
     ob_start();
-    // Check if user is logged in
-    if (is_user_logged_in()) {
-        $current_user_id = get_current_user_id();
 
-        $learndash_groups = learndash_get_users_group_ids($current_user_id, false);
+    if (is_user_logged_in()) {
+
+        $current_user_id = get_current_user_id();
+        $user = get_userdata($current_user_id);
+        $roles = $user->roles;
+
+        // Check if user is group leader
+        $is_group_leader = in_array('group_leader', $roles);
+
+        // Check if user is team leader (meta value = 'on')
+        $is_team_leader = get_user_meta($current_user_id, 'team_leader', true) === 'on';
+
         echo '<ul class="rfs-profile-dropdown">';
+
+        // Always show Profile
         echo '<li><a href="/profile/"><i class="fa-solid fa-user"></i> Profile</a></li>';
-        if ($learndash_groups) {
-            echo '<li><a href="/groups-dashboard/"><i class="fa-solid fa-users"></i>Groups</a></li>';
+
+        // Show Groups IF user is group leader
+        if ($is_group_leader) {
+            echo '<li><a href="/groups-dashboard/"><i class="fa-solid fa-users"></i> Groups</a></li>';
         }
+
+        // Show Team Management IF user is team leader
+        if ($is_team_leader) {
+            echo '<li><a href="/team-management/"><i class="fa-solid fa-people-group"></i> Team Management</a></li>';
+        }
+
+        // Always show Logout
         echo '<li><a href="' . wp_nonce_url(wp_logout_url(home_url()), 'log-out') . '"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout</a></li>';
+
         echo '</ul>';
     }
+
     return ob_get_clean();
 }
+
+
+
 
 
 /**
@@ -1377,112 +1817,87 @@ function rfs_menu_dropdown_function()
  * Group leaders and members see the group's logo
  */
 
-function get_user_group_logo_id()
-{
-    $current_user_id = get_current_user_id();
+// function get_user_group_logo_id()
+// {
+//     $current_user_id = get_current_user_id();
 
-    if (!$current_user_id) {
-        return;
-    }
+//     if (!$current_user_id) {
+//         return;
+//     }
 
-    $learndash_groups = learndash_get_users_group_ids($current_user_id, false);
-    $first = !empty($learndash_groups) ? $learndash_groups[0] : null;
+//     $learndash_groups = learndash_get_users_group_ids($current_user_id, false);
+//     $first = !empty($learndash_groups) ? $learndash_groups[0] : null;
 
-    if (!$first) {
-        return;
-    }
+//     if (!$first) {
+//         return;
+//     }
 
-    $thumbnail_id = get_post_thumbnail_id($first);
+//     $thumbnail_id = get_post_thumbnail_id($first);
 
-    return $thumbnail_id;
-};
+//     return $thumbnail_id;
+// };
 
-/**
- * Check if user is logged-in LearnDash group member or leader
- */
-function is_ld_group_user(): int|false
-{
-    if (is_admin()) {
-        return false;
-    }
+// /**
+//  * Check if user is logged-in LearnDash group member or leader
+//  */
+// function is_ld_group_user(): int|false
+// {
+//     if (is_admin()) {
+//         return false;
+//     }
 
-    $user_id = get_current_user_id();
-    if (! $user_id) {
-        return false;
-    }
+//     $user_id = get_current_user_id();
+//     if (! $user_id) {
+//         return false;
+//     }
 
-    // Get group logo ID
-    $logo_id = get_user_group_logo_id($user_id);
+//     // Get group logo ID
+//     $logo_id = get_user_group_logo_id($user_id);
 
-    // Ensure correct type (int or false only)
-    return $logo_id ? (int) $logo_id : false;
-}
+//     // Ensure correct type (int or false only)
+//     return $logo_id ? (int) $logo_id : false;
+// }
 
-/**
- * Swap theme_mod logo dynamically for group users
- */
-add_filter('theme_mod_custom_logo', function ($current_id) {
-    $logo_id = is_ld_group_user();
-    if ($logo_id) {
-        return $logo_id;
-    }
-    return $current_id;
-});
+// /**
+//  * Swap theme_mod logo dynamically for group users
+//  */
+// add_filter('theme_mod_custom_logo', function ($current_id) {
+//     $logo_id = is_ld_group_user();
+//     if ($logo_id) {
+//         return $logo_id;
+//     }
+//     return $current_id;
+// });
 
-/**
- * Fallback: replace get_custom_logo() markup for group users
- */
-add_filter('get_custom_logo', function ($html, $blog_id) {
-    $logo_id = is_ld_group_user();
-    if (! $logo_id) {
-        return $html;
-    }
+// /**
+//  * Fallback: replace get_custom_logo() markup for group users
+//  */
+// add_filter('get_custom_logo', function ($html, $blog_id) {
+//     $logo_id = is_ld_group_user();
+//     if (! $logo_id) {
+//         return $html;
+//     }
 
-    $img = wp_get_attachment_image(
-        $logo_id,
-        'full',
-        false,
-        array('class' => 'custom-logo', 'itemprop' => 'logo')
-    );
+//     $img = wp_get_attachment_image(
+//         $logo_id,
+//         'full',
+//         false,
+//         array('class' => 'custom-logo', 'itemprop' => 'logo')
+//     );
 
-    if (! $img) {
-        return $html;
-    }
+//     if (! $img) {
+//         return $html;
+//     }
 
-    return sprintf(
-        '<a href="%1$s" class="custom-logo-link" rel="home" aria-label="%2$s">%3$s</a>',
-        esc_url(home_url('/')),
-        esc_attr(get_bloginfo('name')),
-        $img
-    );
-}, 10, 2);
+//     return sprintf(
+//         '<a href="%1$s" class="custom-logo-link" rel="home" aria-label="%2$s">%3$s</a>',
+//         esc_url(home_url('/')),
+//         esc_attr(get_bloginfo('name')),
+//         $img
+//     );
+// }, 10, 2);
 
 
-add_filter('learndash_group_leader_frontend_tabs', function ($tabs, $group_id) {
-
-    // Add a new tab after Group Code
-    $new_tabs = array();
-    foreach ($tabs as $key => $tab) {
-        $new_tabs[$key] = $tab;
-
-        // Insert after "group_code"
-        if ($key === 'group_code') {
-            $new_tabs['my_custom_tab'] = array(
-                'label'   => 'My Custom Tab',
-                'content' => '', // Content will be filled dynamically
-            );
-        }
-    }
-
-    return $new_tabs;
-}, 10, 2);
-
-add_filter('learndash_group_leader_frontend_tab_content', function ($content, $tab_id, $group_id) {
-    if ($tab_id === 'my_custom_tab') {
-        $content = '<p>Custom content for Group ID: ' . $group_id . '</p>';
-    }
-    return $content;
-}, 10, 3);
 
 
 add_filter('woocommerce_login_redirect', 'custom_login_redirect_to_profile', 10, 2);
@@ -1703,44 +2118,7 @@ function rfs_debug_group_info($group_id)
     return $debug;
 }
 
-function rfs_user_can_view_group($group_id)
-{
-    $current_user_id = get_current_user_id();
 
-    if (!$current_user_id) {
-        return false;
-    }
-
-    // Check if user is administrator
-    if (current_user_can('administrator')) {
-        return true;
-    }
-
-    // Check if user is group leader (try different function names)
-    $is_group_leader = false;
-    if (function_exists('learndash_is_group_leader_user')) {
-        $is_group_leader = learndash_is_group_leader_user($current_user_id);
-    } elseif (function_exists('learndash_is_group_leader_of_user')) {
-        $is_group_leader = learndash_is_group_leader_of_user($current_user_id, $current_user_id);
-    } elseif (function_exists('learndash_get_administrators_group_ids')) {
-        $admin_groups = learndash_get_administrators_group_ids($current_user_id);
-        $is_group_leader = in_array($group_id, $admin_groups);
-    }
-
-    if ($is_group_leader) {
-        return true;
-    }
-
-    // Check if user is in the group (for group members)
-    if (function_exists('learndash_get_users_group_ids')) {
-        $user_groups = learndash_get_users_group_ids($current_user_id);
-        if (in_array($group_id, $user_groups)) {
-            return true;
-        }
-    }
-
-    return false;
-}
 
 function rfs_generate_group_course_report_csv($group_id)
 {
@@ -1979,29 +2357,14 @@ function rfs_generate_group_course_report_csv($group_id)
                             $quiz_id = $quiz_item->ID;
                         }
 
-                        if ($quiz_id && function_exists('learndash_get_user_quiz_attempts')) {
-                            $quiz_attempts_data = learndash_get_user_quiz_attempts($user_id, $quiz_id);
-                            if (!empty($quiz_attempts_data)) {
-                                // Convert to array if it's an object
-                                $attempts = is_array($quiz_attempts_data) ? $quiz_attempts_data : (array) $quiz_attempts_data;
-                                $quiz_attempts += count($attempts);
+                        if ($quiz_id) {
+                            // Count attempts using custom function
+                            $quiz_attempts = get_number_of_attempts($user_id, $quiz_id, $course_id);
 
-                                foreach ($attempts as $attempt) {
-                                    $percentage = null;
-                                    if (is_array($attempt) && isset($attempt['percentage'])) {
-                                        $percentage = $attempt['percentage'];
-                                    } elseif (is_object($attempt) && isset($attempt->percentage)) {
-                                        $percentage = $attempt->percentage;
-                                    } elseif (is_array($attempt) && isset($attempt['score'])) {
-                                        $percentage = $attempt['score'];
-                                    } elseif (is_object($attempt) && isset($attempt->score)) {
-                                        $percentage = $attempt->score;
-                                    }
-
-                                    if ($percentage !== null) {
-                                        $all_quiz_scores[] = floatval($percentage);
-                                    }
-                                }
+                            // Get best score for this quiz using custom function
+                            $quiz_best_score = get_best_score($user_id, $quiz_id, $course_id);
+                            if ($quiz_best_score > 0) {
+                                $all_quiz_scores[] = $quiz_best_score;
                             }
                         }
                     }
@@ -2019,25 +2382,14 @@ function rfs_generate_group_course_report_csv($group_id)
                             if (!empty($lesson_quizzes)) {
                                 foreach ($lesson_quizzes as $quiz) {
                                     $quiz_id = $quiz['post']->ID;
-                                    if (function_exists('learndash_get_user_quiz_attempts')) {
-                                        $quiz_attempts_data = learndash_get_user_quiz_attempts($user_id, $quiz_id);
-                                        if (!empty($quiz_attempts_data)) {
-                                            $attempts = is_array($quiz_attempts_data) ? $quiz_attempts_data : (array) $quiz_attempts_data;
-                                            $quiz_attempts += count($attempts);
 
-                                            foreach ($attempts as $attempt) {
-                                                $percentage = null;
-                                                if (is_array($attempt) && isset($attempt['percentage'])) {
-                                                    $percentage = $attempt['percentage'];
-                                                } elseif (is_object($attempt) && isset($attempt->percentage)) {
-                                                    $percentage = $attempt->percentage;
-                                                }
+                                    // Count attempts using custom function
+                                    $quiz_attempts = get_number_of_attempts($user_id, $quiz_id, $course_id);
 
-                                                if ($percentage !== null) {
-                                                    $all_quiz_scores[] = floatval($percentage);
-                                                }
-                                            }
-                                        }
+                                    // Get best score for this quiz using custom function
+                                    $quiz_best_score = get_best_score($user_id, $quiz_id, $course_id);
+                                    if ($quiz_best_score > 0) {
+                                        $all_quiz_scores[] = $quiz_best_score;
                                     }
                                 }
                             }
@@ -2061,37 +2413,104 @@ function rfs_generate_group_course_report_csv($group_id)
                 ));
 
                 foreach ($quizzes as $quiz) {
-                    if (function_exists('learndash_get_user_quiz_attempts')) {
-                        $quiz_attempts_data = learndash_get_user_quiz_attempts($user_id, $quiz->ID);
-                        if (!empty($quiz_attempts_data)) {
-                            $attempts = is_array($quiz_attempts_data) ? $quiz_attempts_data : (array) $quiz_attempts_data;
-                            $quiz_attempts += count($attempts);
+                    // Count attempts using custom function
+                    $quiz_attempts = get_number_of_attempts($user_id, $quiz->ID, $course_id);
 
-                            foreach ($attempts as $attempt) {
-                                $percentage = null;
-                                if (is_array($attempt) && isset($attempt['percentage'])) {
-                                    $percentage = $attempt['percentage'];
-                                } elseif (is_object($attempt) && isset($attempt->percentage)) {
-                                    $percentage = $attempt->percentage;
-                                }
-
-                                if ($percentage !== null) {
-                                    $all_quiz_scores[] = floatval($percentage);
-                                }
-                            }
-                        }
+                    // Get best score for this quiz using custom function
+                    $quiz_best_score = get_best_score($user_id, $quiz->ID, $course_id);
+                    if ($quiz_best_score > 0) {
+                        $all_quiz_scores[] = $quiz_best_score;
+                    } else {
+                        $all_quiz_scores[] = 0;
                     }
                 }
             }
 
             // Calculate best score
             if (!empty($all_quiz_scores)) {
-                $best_quiz_score = max($all_quiz_scores) . '%';
+                $best_quiz_score = max($all_quiz_scores);
+            } else {
+                $best_quiz_score = 0;
+            }
+
+            // Check if user passed or failed when course is completed
+            if ($status === 'Completed') {
+                $user_passed = false;
+                $has_quiz = false;
+
+                // Method 1: Check using learndash_get_course_quiz_list
+                if (function_exists('learndash_get_course_quiz_list')) {
+                    $course_quiz_list = learndash_get_course_quiz_list($course_id);
+                    if (!empty($course_quiz_list)) {
+                        $quiz_list = is_array($course_quiz_list) ? $course_quiz_list : (array) $course_quiz_list;
+
+                        foreach ($quiz_list as $quiz_item) {
+                            $quiz_id = null;
+
+                            // Handle different quiz item structures
+                            if (is_array($quiz_item) && isset($quiz_item['post']) && isset($quiz_item['post']->ID)) {
+                                $quiz_id = $quiz_item['post']->ID;
+                            } elseif (is_object($quiz_item) && isset($quiz_item->post) && isset($quiz_item->post->ID)) {
+                                $quiz_id = $quiz_item->post->ID;
+                            } elseif (is_array($quiz_item) && isset($quiz_item['ID'])) {
+                                $quiz_id = $quiz_item['ID'];
+                            } elseif (is_object($quiz_item) && isset($quiz_item->ID)) {
+                                $quiz_id = $quiz_item->ID;
+                            }
+
+                            if ($quiz_id) {
+                                $has_quiz = true;
+                                // Check if user passed this quiz
+                                if (function_exists('is_user_pass_quiz')) {
+                                    if (is_user_pass_quiz($user_id, $quiz_id, $course_id)) {
+                                        $user_passed = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Method 2: Check using direct quiz post query if no quizzes found yet
+                if (!$has_quiz) {
+                    $quizzes = get_posts(array(
+                        'post_type' => 'sfwd-quiz',
+                        'posts_per_page' => -1,
+                        'meta_query' => array(
+                            array(
+                                'key' => 'course_id',
+                                'value' => $course_id,
+                                'compare' => '='
+                            )
+                        )
+                    ));
+
+                    if (!empty($quizzes)) {
+                        $has_quiz = true;
+                        foreach ($quizzes as $quiz) {
+                            if (function_exists('is_user_pass_quiz')) {
+                                if (is_user_pass_quiz($user_id, $quiz->ID, $course_id)) {
+                                    $user_passed = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Update status based on pass/fail
+                if ($has_quiz) {
+                    if ($user_passed) {
+                        $status = 'Complete and Passed';
+                    } else {
+                        $status = 'Complete and Failed';
+                    }
+                }
             }
 
             // Get certificate URL (multiple methods)
             $certificate_url = '';
-            if ($status === 'Completed') {
+            if ($status === 'Completed' || $status === 'Complete and Passed' || $status === 'Complete and Failed') {
 
                 // Method 1: learndash_get_course_certificate_link
                 if (function_exists('learndash_get_course_certificate_link')) {
@@ -2241,3 +2660,1811 @@ function rfs_array_to_csv($data)
 
     return $output;
 }
+
+function mytheme_enqueue_dashicons()
+{
+    wp_enqueue_style('dashicons');
+}
+add_action('wp_enqueue_scripts', 'mytheme_enqueue_dashicons');
+
+add_action('wp_footer', 'rfs_footer_scripts');
+function rfs_footer_scripts()
+{
+?>
+    <style>
+        /* Main container with filter */
+        .rfs-with-filter {
+            display: flex;
+            gap: 30px;
+            align-items: flex-start;
+        }
+
+        /* Left sidebar for categories */
+        .rfs-product-filter-sidebar {
+            flex: 0 0 280px;
+            /* Fixed width for sidebar */
+            background: #ffffff;
+            padding: 0;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .rfs-product-filter-sidebar h3 {
+            background: #f8f9fa;
+            margin: 0;
+            padding: 20px;
+            font-size: 24px;
+            font-weight: 600;
+            color: #333;
+            border-bottom: 1px solid #e0e0e0;
+            border-radius: 8px 8px 0 0;
+        }
+
+        /* Category filters container */
+        .rfs-category-filters {
+            padding: 0;
+        }
+
+        /* Individual filter items */
+        .rfs-filter-item {
+            display: block;
+            margin: 0;
+            border-bottom: 1px solid #e0e0e0;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .rfs-filter-item:last-child {
+            border-bottom: none;
+        }
+
+        .rfs-filter-item:hover {
+            background-color: #f8f9fa;
+        }
+
+        /* Hide the radio button */
+        .rfs-filter-item input[type="radio"] {
+            display: none;
+        }
+
+        /* Style the label */
+        .rfs-filter-item span {
+            display: block;
+            padding: 15px 20px;
+            font-size: 16px;
+            color: #333;
+            transition: all 0.3s ease;
+        }
+
+        /* Selected/checked state */
+        .rfs-filter-item input[type="radio"]:checked+span {
+            /* background-color: #b8e6e1; */
+            background-color: #1c75bc;
+
+            /* Light blue/teal color like in your image */
+            color: #fff;
+            font-weight: 500;
+        }
+
+        /* Product content area */
+        .rfs-product-content {
+            flex: 1;
+            min-width: 0;
+            /* Prevents flex item from overflowing */
+        }
+
+        /* Responsive design */
+        @media (max-width: 768px) {
+            .rfs-with-filter {
+                flex-direction: column;
+                gap: 20px;
+            }
+
+            .rfs-product-filter-sidebar {
+                flex: none;
+                width: 100%;
+            }
+        }
+    </style>
+<?php
+}
+
+
+
+
+//testing for emamil templage
+add_action('admin_menu', 'my_custom_learndash_submenu');
+
+function my_custom_learndash_submenu()
+{
+    add_submenu_page(
+        'learndash-lms',
+        'Custom Email Settings',
+        'Custom Email Settings',
+        'manage_options',
+        'my-custom-learndash-email',
+        'my_custom_learndash_email_page'
+    );
+}
+
+function my_custom_learndash_email_page()
+{
+    // Save values when form is submitted
+    if (isset($_POST['my_custom_email_nonce']) && wp_verify_nonce($_POST['my_custom_email_nonce'], 'my_custom_email_save')) {
+        update_option('rfs_course_trigger_days', sanitize_text_field($_POST['rfs_not_started_course_trigger_days']));
+        update_option('rfs_not_completed_course_trigger_days', sanitize_text_field($_POST['rfs_not_completed_course_trigger_days']));
+        echo '<div class="updated"><p>Settings saved.</p></div>';
+    }
+
+    // Get saved values
+    $rfs_not_started_course_trigger_days = get_option('rfs_course_trigger_days', '');
+    $rfs_not_completed_course_trigger_days = get_option('rfs_not_completed_course_trigger_days', '');
+?>
+
+    <div class="wrap">
+        <h1><?php esc_html_e('Custom Email Settings', 'textdomain'); ?></h1>
+        <form method="post">
+            <?php wp_nonce_field('my_custom_email_save', 'my_custom_email_nonce'); ?>
+
+            <table class="form-table">
+                <tr>
+                    <th scope="row"><label for="rfs_course_trigger_days">Reminder when enrolled user hasn't started course
+                        </label></th>
+                    <td>
+                        <input type="number" name="rfs_not_started_course_trigger_days" id="rfs_course_trigger_days"
+                            value="<?php echo esc_attr($rfs_not_started_course_trigger_days); ?>" class="regular-text" />
+                        <p class="description">Enter the number of days.</p>
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="rfs_course_trigger_days">Reminder when enrolled user hasn't completed course
+                        </label></th>
+                    <td>
+                        <input type="number" name="rfs_not_completed_course_trigger_days"
+                            id="rfs_not_completed_course_trigger_days"
+                            value="<?php echo esc_attr($rfs_not_completed_course_trigger_days); ?>" class="regular-text" />
+                        <p class="description">Enter the number of days.</p>
+                    </td>
+                </tr>
+            </table>
+
+            <?php submit_button('Save Settings'); ?>
+        </form>
+    </div>
+<?php
+}
+
+
+add_action('ldgr_action_email_settings_form_end', function () {
+    // Load existing values if saved
+    $custom_email_enable = get_option('wdm_custom_email_enable', 'off');
+    $custom_email_sub = get_option('wdm_custom_email_sub', '');
+    $custom_email_body = get_option('wdm_custom_email_body', '');
+
+    // New values for "not completed"
+    $custom_email_enable_completed = get_option('wdm_custom_email_enable_completed', 'off');
+    $custom_email_sub_completed = get_option('wdm_custom_email_sub_completed', '');
+    $custom_email_body_completed = get_option('wdm_custom_email_body_completed', '');
+
+    // custom enrollment email 
+    $custom_enrollment_enable = get_option('wdm_custom_enrollment_enable', 'off');
+    // $custom_enrollment_email_sub = get_option('wdm_custom_enrollment_email_sub', '');
+    $custom_enrollement_email_body = get_option('wdm_custom_enrollement_email_body', '');
+?>
+    <br>
+    <div class="accordion">
+        <label class="wdm-switch">
+            <input type="checkbox" name="wdm-custom-email-enable"
+                <?php echo ($custom_email_enable !== 'off') ? 'checked' : ''; ?>>
+            <span class="wdm-slider round"></span>
+        </label>
+        <!-- <b><?php //_e('When Custom Event Happens (User)', 'wdm_ld_group'); 
+                ?></b> -->
+        <b><?php _e("Reminder when enrolled user hasn't started course", 'wdm_ld_group'); ?></b>
+    </div>
+    <div class="panel">
+        <br>
+        <table>
+            <tr>
+                <td class="wdm-label">
+                    <label for="wdm-custom-email-sub"><?php _e('Subject : ', 'wdm_ld_group'); ?></label>
+                </td>
+                <td>
+                    <input type="text" name="wdm-custom-email-sub" id="wdm-custom-email-sub" size="50"
+                        value="<?php echo esc_attr($custom_email_sub); ?>">
+                </td>
+            </tr>
+            <tr>
+                <td class="wdm-label">
+                    <label for="wdm-custom-email-body"><?php _e('Body : ', 'wdm_ld_group'); ?></label>
+                </td>
+                <td>
+                    <?php
+                    wp_editor(
+                        stripslashes($custom_email_body),
+                        'wdm-custom-email-body',
+                        [
+                            'media_buttons' => false,
+                            'drag_drop_upload' => false,
+                            'textarea_rows' => 15,
+                            'textarea_name' => 'wdm-custom-email-body',
+                        ]
+                    );
+                    ?>
+                </td>
+                <td class="wdm-var-sec">
+                    <div>
+                        <span class="wdm-var-head"><?php _e('Available Variables', 'wdm_ld_group'); ?></span>
+                        <ul>
+                            <li><b>{group_title}</b> : <?php _e('Displays Group Title', 'wdm_ld_group'); ?></li>
+                            <li><b>{user_email}</b> : <?php _e('Displays User Email', 'wdm_ld_group'); ?></li>
+                            <li><b>{course_title}</b> : <?php _e('Displays Course Title', 'wdm_ld_group'); ?></li>
+                            <li><b>{user_first_name}</b> : <?php _e('Displays Learner First Name', 'wdm_ld_group'); ?></li>
+                            <li><b>{user_last_name}</b> : <?php _e('Displays Learner Last Name', 'wdm_ld_group'); ?></li>
+                        </ul>
+                    </div>
+                </td>
+            </tr>
+        </table><br>
+    </div>
+
+
+    <!-- New section for not completed -->
+    <br>
+    <div class="accordion">
+        <label class="wdm-switch">
+            <input type="checkbox" name="wdm-custom-email-enable-completed"
+                <?php echo ($custom_email_enable_completed !== 'off') ? 'checked' : ''; ?>>
+            <span class="wdm-slider round"></span>
+        </label>
+        <b><?php _e("Reminder when enrolled user hasn't completed course", 'wdm_ld_group'); ?></b>
+    </div>
+    <div class="panel">
+        <br>
+        <table>
+            <tr>
+                <td class="wdm-label">
+                    <label for="wdm-custom-email-sub-completed"><?php _e('Subject : ', 'wdm_ld_group'); ?></label>
+                </td>
+                <td>
+                    <input type="text" name="wdm-custom-email-sub-completed" id="wdm-custom-email-sub-completed" size="50"
+                        value="<?php echo esc_attr($custom_email_sub_completed); ?>">
+                </td>
+            </tr>
+            <tr>
+                <td class="wdm-label">
+                    <label for="wdm-custom-email-body-completed"><?php _e('Body : ', 'wdm_ld_group'); ?></label>
+                </td>
+                <td>
+                    <?php
+                    wp_editor(
+                        stripslashes($custom_email_body_completed),
+                        'wdm-custom-email-body-completed',
+                        [
+                            'media_buttons' => false,
+                            'drag_drop_upload' => false,
+                            'textarea_rows' => 15,
+                            'textarea_name' => 'wdm-custom-email-body-completed',
+                        ]
+                    );
+                    ?>
+                </td>
+                <td class="wdm-var-sec">
+                    <div>
+                        <span class="wdm-var-head"><?php _e('Available Variables', 'wdm_ld_group'); ?></span>
+                        <ul>
+                            <li><b>{group_title}</b> : <?php _e('Displays Group Title', 'wdm_ld_group'); ?></li>
+                            <li><b>{user_email}</b> : <?php _e('Displays User Email', 'wdm_ld_group'); ?></li>
+                            <li><b>{course_title}</b> : <?php _e('Displays Course Title', 'wdm_ld_group'); ?></li>
+                            <li><b>{user_first_name}</b> : <?php _e('Displays Learner First Name', 'wdm_ld_group'); ?></li>
+                            <li><b>{user_last_name}</b> : <?php _e('Displays Learner Last Name', 'wdm_ld_group'); ?></li>
+                        </ul>
+                    </div>
+                </td>
+            </tr>
+        </table><br>
+    </div>
+
+    <!-- custom enrollment email section  -->
+
+    <br>
+    <div class="accordion">
+        <label class="wdm-switch">
+            <input type="checkbox" name="wdm-custom-enrollment-enable"
+                <?php echo ($custom_enrollment_enable !== 'off') ? 'checked' : ''; ?>>
+            <span class="wdm-slider round"></span>
+        </label>
+        <b><?php _e("Custom learner enrolment e-mail", 'wdm_ld_group'); ?></b>
+    </div>
+    <div class="panel">
+        <br>
+        <table>
+            <!-- <tr>
+                <td class="wdm-label">
+                    <label for="wdm-custom-email-sub-completed"><?php //_e('Subject : ', 'wdm_ld_group'); 
+                                                                ?></label>
+                </td>
+                <td>
+                    <input type="text" name="wdm-custom-enrollment-email-sub" id="wdm-custom-email-sub-completed" size="50"
+                        value="<?php //echo esc_attr($custom_enrollment_email_sub); 
+                                ?>">
+                </td>
+            </tr> -->
+            <tr>
+                <!-- <td class="wdm-label">
+                    <label for="wdm-custom-enrollment-email-body"><?php //_e('Body : ', 'wdm_ld_group'); 
+                                                                    ?></label>
+                </td> -->
+                <td>
+                    <?php
+                    wp_editor(
+                        stripslashes($custom_enrollement_email_body),
+                        'wdm-custom-enrollment-email-body',
+                        [
+                            'media_buttons' => false,
+                            'drag_drop_upload' => false,
+                            'textarea_rows' => 15,
+                            'textarea_name' => 'wdm-custom-enrollment-email-body',
+                        ]
+                    );
+                    ?>
+                </td>
+                <td class="wdm-var-sec">
+                    <div>
+                        <span class="wdm-var-head"><?php _e('Available Variables', 'wdm_ld_group'); ?></span>
+                        <ul>
+                            <li><b>{group_title}</b> : <?php _e('Displays Group Title', 'wdm_ld_group'); ?></li>
+                            <li><b>{user_email}</b> : <?php _e('Displays User Email', 'wdm_ld_group'); ?></li>
+                            <li><b>{course_title}</b> : <?php _e('Displays Course Title', 'wdm_ld_group'); ?></li>
+                            <li><b>{user_first_name}</b> : <?php _e('Displays Learner First Name', 'wdm_ld_group'); ?></li>
+                            <li><b>{user_last_name}</b> : <?php _e('Displays Learner Last Name', 'wdm_ld_group'); ?></li>
+                        </ul>
+                    </div>
+                </td>
+            </tr>
+        </table><br>
+    </div>
+<?php
+});
+
+add_action('admin_init', function () {
+    if (
+        isset($_POST['sbmt_wdm_gr_email_setting'])
+        && wp_verify_nonce($_POST['sbmt_wdm_gr_email_setting'], 'wdm_gr_email_setting')
+    ) {
+
+        update_option('wdm_custom_email_enable', isset($_POST['wdm-custom-email-enable']) ? 'on' : 'off');
+        update_option('wdm_custom_email_sub', sanitize_text_field($_POST['wdm-custom-email-sub'] ?? ''));
+        update_option('wdm_custom_email_body', wp_kses_post($_POST['wdm-custom-email-body'] ?? ''));
+
+        update_option('wdm_custom_email_enable_completed', isset($_POST['wdm-custom-email-enable-completed']) ? 'on' : 'off');
+        update_option('wdm_custom_email_sub_completed', sanitize_text_field($_POST['wdm-custom-email-sub-completed'] ?? ''));
+        update_option('wdm_custom_email_body_completed', wp_kses_post($_POST['wdm-custom-email-body-completed'] ?? ''));
+
+        update_option('wdm_custom_enrollment_enable', isset($_POST['wdm-custom-enrollment-enable']) ? 'on' : 'off');
+        // update_option('wdm_custom_enrollment_email_sub', sanitize_text_field($_POST['wdm-custom-enrollment-email-sub'] ?? ''));
+        update_option('wdm_custom_enrollement_email_body', wp_kses_post($_POST['wdm-custom-enrollment-email-body'] ?? ''));
+    }
+});
+
+
+function my_ldgr_replace_custom_vars($message, $user_id, $group_id)
+{
+    $user = get_userdata($user_id);
+    $group = get_post($group_id);
+
+    $replacements = [
+        '{group_title}' => $group->post_title ?? '',
+        '{user_email}' => $user->user_email ?? '',
+        '{custom_variable}' => 'Your custom dynamic value here', // Replace with logic
+    ];
+
+    return strtr($message, $replacements);
+}
+
+// // Schedule daily check for course progress triggers
+// add_action('wp', 'schedule_course_progress_check');
+// function schedule_course_progress_check()
+// {
+//     if (!wp_next_scheduled('rfs_daily_course_progress_check')) {
+//         wp_schedule_event(time(), 'daily', 'rfs_daily_course_progress_check');
+//     }
+// }
+
+// Main daily check function
+// add_action('rfs_daily_course_progress_check', 'rfs_check_course_progress_and_send_emails');
+function rfs_check_course_progress_and_send_emails()
+{
+    // Check if LearnDash is active
+    if (!function_exists('learndash_get_users_for_course')) {
+        return; // LearnDash not active
+    }
+
+    // Get the trigger days setting
+    $trigger_days = get_option('rfs_course_trigger_days', '');
+
+    if (empty($trigger_days) || !is_numeric($trigger_days)) {
+        return; // No valid days set
+    }
+
+    $trigger_days = intval($trigger_days);
+
+    // Check both scenarios
+    // rfs_check_enrolled_not_started($trigger_days);
+    // rfs_check_started_not_completed($trigger_days);
+}
+
+// Helper function to check if user has started a course
+function rfs_check_user_started_course($user_id, $course_id)
+{
+    // Method 1: Check if course has been started using learndash_course_progress
+    if (function_exists('learndash_course_progress')) {
+        $progress = learndash_course_progress(array(
+            'user_id' => $user_id,
+            'course_id' => $course_id,
+            'array' => true
+        ));
+
+        if (!empty($progress) && isset($progress['completed']) && $progress['completed'] > 0) {
+            return true; // User has completed some steps
+        }
+
+        if (!empty($progress) && isset($progress['total']) && isset($progress['completed'])) {
+            $percentage = ($progress['total'] > 0) ? ($progress['completed'] / $progress['total']) * 100 : 0;
+            if ($percentage > 0) {
+                return true; // User has made some progress
+            }
+        }
+    }
+
+    // Method 2: Check lesson progress directly
+    if (function_exists('learndash_get_course_lessons_list')) {
+        $lessons = learndash_get_course_lessons_list($course_id);
+        if (!empty($lessons)) {
+            foreach ($lessons as $lesson) {
+                $lesson_id = $lesson['post']->ID;
+                if (function_exists('learndash_is_lesson_complete')) {
+                    if (learndash_is_lesson_complete($user_id, $lesson_id, $course_id)) {
+                        return true; // User has completed at least one lesson
+                    }
+                }
+            }
+        }
+    }
+
+    // Method 3: Check user activity meta
+    global $wpdb;
+    $activity_count = $wpdb->get_var($wpdb->prepare("
+        SELECT COUNT(*) 
+        FROM {$wpdb->usermeta} 
+        WHERE user_id = %d 
+        AND meta_key LIKE %s
+    ", $user_id, 'learndash_course_' . $course_id . '_%'));
+
+    if ($activity_count > 0) {
+        return true; // User has some course-related meta data
+    }
+
+    // Method 4: Check for lesson completion meta
+    $lesson_meta_count = $wpdb->get_var($wpdb->prepare("
+        SELECT COUNT(*) 
+        FROM {$wpdb->usermeta} 
+        WHERE user_id = %d 
+        AND meta_key LIKE %s
+    ", $user_id, 'course_completed_%'));
+
+    if ($lesson_meta_count > 0) {
+        return true; // User has completed some lessons
+    }
+
+    return false; // User hasn't started
+}
+
+// Check for users who enrolled but haven't started after X days
+function rfs_check_enrolled_not_started($trigger_days)
+{
+    if (!function_exists('learndash_get_users_for_course')) {
+        return; // LearnDash functions not available
+    }
+
+    // Get all courses
+    $courses = get_posts(array(
+        'post_type' => 'sfwd-courses',
+        'numberposts' => -1,
+        'post_status' => 'publish'
+    ));
+
+    foreach ($courses as $course) {
+        $course_id = $course->ID;
+
+        // Get enrolled users using the correct method
+        $user_ids = array();
+
+        // Method 1: Try learndash_get_users_for_course with proper handling
+        if (function_exists('learndash_get_users_for_course')) {
+            $enrolled_users_result = learndash_get_users_for_course($course_id);
+
+            // Handle WP_User_Query object
+            if (is_object($enrolled_users_result) && method_exists($enrolled_users_result, 'get_results')) {
+                $users = $enrolled_users_result->get_results();
+                foreach ($users as $user) {
+                    if (is_object($user) && isset($user->ID)) {
+                        $user_ids[] = intval($user->ID);
+                    } elseif (is_numeric($user)) {
+                        $user_ids[] = intval($user);
+                    }
+                }
+            }
+            // Handle direct array response
+            elseif (is_array($enrolled_users_result)) {
+                foreach ($enrolled_users_result as $key => $user_data) {
+                    if (is_numeric($user_data)) {
+                        $user_ids[] = intval($user_data);
+                    } elseif (is_object($user_data) && isset($user_data->ID)) {
+                        $user_ids[] = intval($user_data->ID);
+                    } elseif (is_array($user_data) && isset($user_data['ID'])) {
+                        $user_ids[] = intval($user_data['ID']);
+                    }
+                }
+            }
+        }
+
+        // Alternative method if the above doesn't work
+        if (empty($user_ids)) {
+            if (defined('WP_DEBUG') && WP_DEBUG) {
+                error_log('Trying alternative method to get course users...');
+            }
+
+            // Method 2: Direct database query
+            global $wpdb;
+            $user_ids = $wpdb->get_col($wpdb->prepare("
+                SELECT user_id 
+                FROM {$wpdb->usermeta} 
+                WHERE meta_key = %s 
+                AND meta_value LIKE %s
+            ", 'course_' . $course_id . '_access_from', '%'));
+
+            if (empty($user_ids)) {
+                // Method 3: Check user meta for course access list
+                $all_users = $wpdb->get_results("
+                    SELECT user_id, meta_value 
+                    FROM {$wpdb->usermeta} 
+                    WHERE meta_key = '_learndash_course_access_list'
+                ");
+
+                foreach ($all_users as $user_meta) {
+                    $access_list = maybe_unserialize($user_meta->meta_value);
+                    if (is_array($access_list) && isset($access_list[$course_id])) {
+                        $user_ids[] = intval($user_meta->user_id);
+                    }
+                }
+            }
+        }
+
+        if (defined('WP_DEBUG') && WP_DEBUG) {
+            error_log('Final user IDs for course ' . $course_id . ': ' . print_r($user_ids, true));
+        }
+
+        if (empty($user_ids)) {
+            if (defined('WP_DEBUG') && WP_DEBUG) {
+                error_log('No valid user IDs found for course: ' . $course_id);
+            }
+            continue;
+        }
+
+        foreach ($user_ids as $user_id) {
+            $user_id = intval($user_id);
+
+            if ($user_id <= 0) {
+                if (defined('WP_DEBUG') && WP_DEBUG) {
+                    error_log('Invalid user ID: ' . $user_id);
+                }
+                continue;
+            }
+
+            // Verify user exists
+            $user = get_userdata($user_id);
+            if (!$user) {
+                if (defined('WP_DEBUG') && WP_DEBUG) {
+                    error_log('User not found: ' . $user_id);
+                }
+                continue;
+            }
+
+            if (defined('WP_DEBUG') && WP_DEBUG) {
+                error_log('Processing user: ' . $user_id . ' for course: ' . $course_id);
+            }
+
+            // Check enrollment date using user meta
+            $course_access_time = get_user_meta($user_id, 'course_' . $course_id . '_access_from', true);
+
+            if (empty($course_access_time)) {
+                // Try alternative method - check if user has started the course
+                $has_started = rfs_check_user_started_course($user_id, $course_id);
+                if ($has_started) {
+                    continue; // User has started
+                }
+                $course_access_time = time(); // Use current time as fallback
+            }
+
+            // Check if enrollment was X days ago
+            $days_since_enrollment = floor((time() - $course_access_time) / (24 * 60 * 60));
+            if ($days_since_enrollment >= $trigger_days) {
+                // Check if user has started any lessons
+                $has_started = rfs_check_user_started_course($user_id, $course_id);
+
+                // If user hasn't started, user enrolled but never started
+                if (!$has_started) {
+                    // Check if we've already sent this specific trigger email
+                    $email_sent_key = "rfs_enrolled_not_started_email_sent_{$user_id}_{$course_id}";
+                    $email_already_sent = get_user_meta($user_id, $email_sent_key, true);
+
+                    if (!$email_already_sent) {
+                        // Get the group ID for this course (if any)
+                        $groups = learndash_get_course_groups($course_id);
+                        $group_id = !empty($groups) ? $groups[0] : $course_id; // Use course ID if no group
+
+                        // Send the email
+                        $sent = rfs_send_course_trigger_email($user_id, $group_id, 'enrolled_not_started', $course_id);
+
+                        if ($sent) {
+                            // Mark as sent to avoid duplicate emails
+                            update_user_meta($user_id, $email_sent_key, time());
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Check for users who started but haven't completed after X days
+function rfs_check_started_not_completed($trigger_days)
+{
+    if (!function_exists('learndash_get_users_for_course')) {
+        return; // LearnDash functions not available
+    }
+
+    // Get all courses
+    $courses = get_posts(array(
+        'post_type' => 'sfwd-courses',
+        'numberposts' => -1,
+        'post_status' => 'publish'
+    ));
+
+    foreach ($courses as $course) {
+        $course_id = $course->ID;
+
+        // Get enrolled users using the correct method
+        $user_ids = array();
+
+        // Method 1: Try learndash_get_users_for_course with proper handling
+        if (function_exists('learndash_get_users_for_course')) {
+            $enrolled_users_result = learndash_get_users_for_course($course_id);
+
+            // Handle WP_User_Query object
+            if (is_object($enrolled_users_result) && method_exists($enrolled_users_result, 'get_results')) {
+                $users = $enrolled_users_result->get_results();
+                foreach ($users as $user) {
+                    if (is_object($user) && isset($user->ID)) {
+                        $user_ids[] = intval($user->ID);
+                    } elseif (is_numeric($user)) {
+                        $user_ids[] = intval($user);
+                    }
+                }
+            }
+            // Handle direct array response
+            elseif (is_array($enrolled_users_result)) {
+                foreach ($enrolled_users_result as $key => $user_data) {
+                    if (is_numeric($user_data)) {
+                        $user_ids[] = intval($user_data);
+                    } elseif (is_object($user_data) && isset($user_data->ID)) {
+                        $user_ids[] = intval($user_data->ID);
+                    } elseif (is_array($user_data) && isset($user_data['ID'])) {
+                        $user_ids[] = intval($user_data['ID']);
+                    }
+                }
+            }
+        }
+
+        // Alternative method if the above doesn't work
+        if (empty($user_ids)) {
+            // Method 2: Direct database query
+            global $wpdb;
+            $user_ids = $wpdb->get_col($wpdb->prepare("
+                SELECT user_id 
+                FROM {$wpdb->usermeta} 
+                WHERE meta_key = %s 
+                AND meta_value LIKE %s
+            ", 'course_' . $course_id . '_access_from', '%'));
+
+            if (empty($user_ids)) {
+                // Method 3: Check user meta for course access list
+                $all_users = $wpdb->get_results("
+                    SELECT user_id, meta_value 
+                    FROM {$wpdb->usermeta} 
+                    WHERE meta_key = '_learndash_course_access_list'
+                ");
+
+                foreach ($all_users as $user_meta) {
+                    $access_list = maybe_unserialize($user_meta->meta_value);
+                    if (is_array($access_list) && isset($access_list[$course_id])) {
+                        $user_ids[] = intval($user_meta->user_id);
+                    }
+                }
+            }
+        }
+
+        if (empty($user_ids)) {
+            continue;
+        }
+
+        foreach ($user_ids as $user_id) {
+            $user_id = intval($user_id);
+
+            if ($user_id <= 0) {
+                continue;
+            }
+
+            // Verify user exists
+            $user = get_userdata($user_id);
+            if (!$user) {
+                continue;
+            }
+            // Check if course is already completed
+            if (learndash_course_completed($user_id, $course_id)) {
+                continue; // Course already completed
+            }
+            // Check enrollment date
+            $course_access_time = get_user_meta($user_id, 'course_' . $course_id . '_access_from', true);
+
+            if (empty($course_access_time)) {
+                $course_access_time = time(); // Use current time as fallback
+            }
+
+            // Check if enrollment was X days ago
+            $days_since_enrollment = floor((time() - $course_access_time) / (24 * 60 * 60));
+
+            if ($days_since_enrollment >= $trigger_days) {
+                // Check if user has started the course
+                $has_started = rfs_check_user_started_course($user_id, $course_id);
+
+                // If user has started but not completed
+                if ($has_started) {
+                    // Check if we've already sent this specific trigger email
+                    $email_sent_key = "rfs_started_not_completed_email_sent_{$user_id}_{$course_id}";
+                    $email_already_sent = get_user_meta($user_id, $email_sent_key, true);
+
+                    if (!$email_already_sent) {
+                        // Get the group ID for this course (if any)
+                        $groups = learndash_get_course_groups($course_id);
+                        $group_id = !empty($groups) ? $groups[0] : $course_id; // Use course ID if no group
+
+                        // Send the email
+                        // $sent = rfs_send_course_trigger_email($user_id, $group_id, 'started_not_completed', $course_id);
+                        $sent = rfs_send_inprogress_course_trigger_email($user_id, $group_id, 'started_not_completed', $course_id);
+
+                        if ($sent) {
+                            // Mark as sent to avoid duplicate emails
+                            update_user_meta($user_id, $email_sent_key, time());
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Enhanced email sending function for course triggers
+function rfs_send_course_trigger_email($user_id, $group_id, $trigger_type, $course_id = null)
+{
+    // Check if custom email is enabled
+    $custom_email_enable = get_option('wdm_custom_email_enable', 'off');
+    if ($custom_email_enable !== 'on') {
+        return false; // Email not enabled
+    }
+
+    // Get user data
+    $user = get_userdata($user_id);
+    if (!$user) {
+        return false; // Invalid user
+    }
+
+    // Get email settings
+    $subject = get_option('wdm_custom_email_sub', '');
+    $body = get_option('wdm_custom_email_body', '');
+
+    // Don't send if subject or body is empty
+    if (empty($subject) || empty($body)) {
+        return false;
+    }
+
+    // Clean up the body content from WordPress editor
+    $body = wp_kses_post($body);
+    $body = wpautop($body); // Convert line breaks to <p> tags
+
+    // Enhanced variable replacements for course triggers
+    $course = $course_id ? get_post($course_id) : null;
+    $group = get_post($group_id);
+
+    // Calculate days since enrollment
+    $days_since_enrollment = '';
+    if ($course_id) {
+        $course_access_time = get_user_meta($user_id, 'course_' . $course_id . '_access_from', true);
+        if ($course_access_time) {
+            $days_since_enrollment = floor((time() - $course_access_time) / (24 * 60 * 60));
+        }
+    }
+
+    $replacements = [
+        '{group_title}' => $group->post_title ?? '',
+        '{user_email}' => $user->user_email ?? '',
+        '{user_first_name}' => $user->first_name ?? '',
+        '{user_last_name}' => $user->last_name ?? '',
+        '{user_display_name}' => $user->display_name ?? '',
+        '{course_title}' => $course->post_title ?? '',
+        '{course_url}' => $course_id ? get_permalink($course_id) : '',
+        '{days_since_enrollment}' => $days_since_enrollment,
+        '{trigger_type}' => $trigger_type,
+        '{trigger_days}' => get_option('rfs_course_trigger_days', ''),
+    ];
+
+    // Replace variables in subject and body
+    $subject = strtr($subject, $replacements);
+    $body = strtr($body, $replacements);
+
+    // Set email headers
+    $headers = array(
+        'Content-Type: text/html; charset=UTF-8',
+        'From: ' . get_option('blogname') . ' <' . get_option('admin_email') . '>'
+    );
+
+    // Send the email
+    $sent = wp_mail($user->user_email, $subject, $body, $headers);
+
+    // Log the email sending attempt
+    if (defined('WP_DEBUG') && WP_DEBUG) {
+        error_log(sprintf(
+            'RFS Course Trigger Email - Type: %s, User: %d, Course: %d, Group: %d, Sent: %s',
+            $trigger_type,
+            $user_id,
+            $course_id,
+            $group_id,
+            $sent ? 'Yes' : 'No'
+        ));
+    }
+
+    return $sent;
+}
+
+// Manual trigger function for testing
+function rfs_test_course_trigger_email($user_id, $course_id, $trigger_type = 'test')
+{
+    $groups = learndash_get_course_groups($course_id);
+    $group_id = !empty($groups) ? $groups[0] : $course_id;
+
+    return rfs_send_course_trigger_email($user_id, $group_id, $trigger_type, $course_id);
+}
+
+
+// Clear email sent flags when course is completed (so they can get new triggers if re-enrolled)
+add_action('learndash_course_completed', function ($data) {
+    $user_id = $data['user']->ID;
+    $course_id = $data['course']->ID;
+
+    // Clear the trigger email flags
+    delete_user_meta($user_id, "rfs_enrolled_not_started_email_sent_{$user_id}_{$course_id}");
+    delete_user_meta($user_id, "rfs_started_not_completed_email_sent_{$user_id}_{$course_id}");
+}, 10, 1);
+
+// Admin function to manually run the check (for testing)
+// add_action('wp_ajax_rfs_manual_course_check', function () {
+//     if (!current_user_can('manage_options')) {
+//         wp_die('Insufficient permissions');
+//     }
+
+//     rfs_check_course_progress_and_send_emails();
+//     wp_send_json_success('Course progress check completed!');
+// });
+
+
+
+
+// Missing function that was causing the error
+function rfs_user_can_view_group($group_id)
+{
+    // Check if user is logged in
+    if (!is_user_logged_in()) {
+        return false;
+    }
+
+    $current_user_id = get_current_user_id();
+
+    // Allow administrators to view any group
+    if (current_user_can('manage_options')) {
+        return true;
+    }
+
+    // Check if LearnDash functions exist
+    if (!function_exists('learndash_is_user_in_group') || !function_exists('learndash_is_group_leader_user')) {
+        return current_user_can('edit_posts'); // Fallback permission
+    }
+
+    // Check if user is a member of the group
+    if (learndash_is_user_in_group($current_user_id, $group_id)) {
+        return true;
+    }
+
+    // Check if user is a group leader
+    if (learndash_is_group_leader_user($current_user_id)) {
+        $user_groups = learndash_get_administrators_group_ids($current_user_id);
+        if (in_array($group_id, $user_groups)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function show_current_year()
+{
+    return date("Y");
+}
+add_shortcode('current_year', 'show_current_year');
+
+// Add individual email send buttons to group dashboard user list
+// add_action('learndash-group-users-list', 'rfs_add_individual_email_buttons_to_group_users');
+add_action('wp_footer', 'rfs_add_individual_email_buttons_to_group_users_fallback');
+
+
+// AJAX handler for sending individual user emails
+add_action('wp_ajax_rfs_send_individual_user_email', 'rfs_send_individual_user_email_handler');
+function rfs_send_individual_user_email_handler()
+{
+    // Verify nonce
+    if (!wp_verify_nonce($_POST['nonce'], 'rfs_send_individual_user_email')) {
+        wp_send_json_error('Security check failed');
+        return;
+    }
+
+    // Check permissions
+    if (!current_user_can('manage_options') && !current_user_can('edit_posts')) {
+        wp_send_json_error('Insufficient permissions');
+        return;
+    }
+
+    $user_id_input = sanitize_text_field($_POST['user_id']);
+    $group_id = intval($_POST['group_id']);
+
+    // Handle email-based user identification
+    if (strpos($user_id_input, 'email:') === 0) {
+        $email = substr($user_id_input, 6); // Remove 'email:' prefix
+        $user = get_user_by('email', $email);
+        if (!$user) {
+            wp_send_json_error('User not found by email: ' . $email);
+            return;
+        }
+        $user_id = $user->ID;
+    } else {
+        $user_id = intval($user_id_input);
+        if (!$user_id) {
+            wp_send_json_error('Invalid user ID format');
+            return;
+        }
+        $user = get_userdata($user_id);
+        if (!$user) {
+            wp_send_json_error('User not found');
+            return;
+        }
+    }
+
+    // If group ID is 0, try to find user's groups
+    if (!$group_id) {
+        if (function_exists('learndash_get_users_group_ids')) {
+            $user_groups = learndash_get_users_group_ids($user_id);
+            if (!empty($user_groups)) {
+                $group_id = $user_groups[0]; // Use first group
+            }
+        }
+    }
+
+    if (!$group_id) {
+        wp_send_json_error('Could not determine group ID for this user');
+        return;
+    }
+
+    // Check if user can manage this group
+    if (!rfs_user_can_view_group($group_id)) {
+        wp_send_json_error('Permission denied for this group');
+        return;
+    }
+
+    // Check if custom email is enabled
+    $custom_email_enable = get_option('wdm_custom_email_enable', 'off');
+    if ($custom_email_enable !== 'on') {
+        wp_send_json_error('Custom email system is not enabled');
+        return;
+    }
+
+    // Get any course associated with this group for context
+    $course_id = null;
+    if (function_exists('learndash_group_enrolled_courses')) {
+        $group_courses = learndash_group_enrolled_courses($group_id);
+        if (!empty($group_courses)) {
+            $course_id = $group_courses[0]; // Use first course
+        }
+    }
+
+    // Send the email with manual trigger type
+    $sent = rfs_send_course_trigger_email($user_id, $group_id, 'manual_individual_send', $course_id);
+
+    if ($sent) {
+        // Log the manual send
+        if (defined('WP_DEBUG') && WP_DEBUG) {
+            error_log(sprintf(
+                'RFS Individual Email Send - User: %d (%s), Group: %d, Course: %d, Sender: %d',
+                $user_id,
+                $user->user_email,
+                $group_id,
+                $course_id,
+                get_current_user_id()
+            ));
+        }
+
+        wp_send_json_success('Email sent successfully to ' . $user->display_name);
+    } else {
+        wp_send_json_error('Failed to send email. Please check email settings and try again.');
+    }
+}
+
+// AJAX handler to get current user's groups
+add_action('wp_ajax_rfs_get_current_user_groups', 'rfs_get_current_user_groups_handler');
+function rfs_get_current_user_groups_handler()
+{
+    // Verify nonce
+    if (!wp_verify_nonce($_POST['nonce'], 'rfs_get_current_user_groups')) {
+        wp_send_json_error('Security check failed');
+        return;
+    }
+
+    if (!is_user_logged_in()) {
+        wp_send_json_error('User not logged in');
+        return;
+    }
+
+    $current_user_id = get_current_user_id();
+    $user_groups = array();
+
+    // Get user's groups using LearnDash functions
+    if (function_exists('learndash_get_users_group_ids')) {
+        $user_groups = learndash_get_users_group_ids($current_user_id);
+    }
+
+    // Alternative method if the above doesn't work
+    if (empty($user_groups) && function_exists('learndash_get_administrators_group_ids')) {
+        $admin_groups = learndash_get_administrators_group_ids($current_user_id);
+        if (!empty($admin_groups)) {
+            $user_groups = $admin_groups;
+        }
+    }
+
+    wp_send_json_success($user_groups);
+}
+
+// Fallback function to add email buttons on group dashboard pages
+function rfs_add_individual_email_buttons_to_group_users_fallback()
+{
+    // // Only run on group dashboard pages
+    // if (!is_user_logged_in() || !(strpos($_SERVER['REQUEST_URI'], 'groups-dashboard') !== false || strpos($_SERVER['REQUEST_URI'], 'group') !== false)) {
+    //     return;
+    // }
+
+    // // Check if custom email is enabled
+    // $custom_email_enable = get_option('wdm_custom_email_enable', 'off');
+    // if ($custom_email_enable !== 'on') {
+    //     return;
+    // }
+
+    // // Try to extract group ID from URL and page content
+    // $group_id = 0;
+    // if (isset($_GET['group_id'])) {
+    //     $group_id = intval($_GET['group_id']);
+    // } elseif (preg_match('/group[s]?[\/\-_](\d+)/', $_SERVER['REQUEST_URI'], $matches)) {
+    //     $group_id = intval($matches[1]);
+    // }
+
+    // // If still no group ID, try to get it from the current page context
+    // global $post, $wp_query;
+    // if (!$group_id && isset($wp_query->query_vars['group_id'])) {
+    //     $group_id = intval($wp_query->query_vars['group_id']);
+    // }
+
+?>
+    <!-- <style>
+        .rfs-individual-email-btn {
+            background: #0073aa;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-left: 10px;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .rfs-individual-email-btn:hover {
+            background: #005a87;
+            color: white;
+        }
+
+        .rfs-individual-email-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .rfs-email-status {
+            margin-left: 5px;
+            font-size: 11px;
+            font-style: italic;
+        }
+
+        .rfs-email-success {
+            color: #46b450;
+        }
+
+        .rfs-email-error {
+            color: #dc3232;
+        }
+
+        .rfs-user-email-container {
+            margin-top: 5px;
+        }
+    </style> -->
+
+    <!-- <script>
+        jQuery(document).ready(function($) {
+            console.log('RFS: Fallback email button script loaded');
+
+            // Try to extract group ID from page content
+            var groupId = <?php //echo intval($group_id); 
+                            ?>;
+
+            // If group ID is still 0, try to find it dynamically
+            if (groupId === 0) {
+                console.log('RFS: Group ID is 0, trying dynamic detection...');
+
+                // Method 1: Look for group ID in page title, headings, or data attributes
+                $('h1, h2, h3, .group-title, [data-group-id]').each(function() {
+                    var $el = $(this);
+                    var dataGroupId = $el.data('group-id') || $el.attr('data-group-id');
+                    if (dataGroupId) {
+                        groupId = parseInt(dataGroupId);
+                        console.log('RFS: Found group ID in heading/data:', groupId);
+                        return false; // break
+                    }
+                });
+
+                // by sunder  starts 
+                // fixing group id  by fetching it from hidden field
+                groupId = $('input[name="wdm_group_id"]').val() || groupId;
+                // by sunder  ends
+
+                // Method 2: Look for group ID in any links or forms on the page
+                if (groupId === 0) {
+                    $('a, form, input, button').each(function() {
+                        var href = $(this).attr('href') || '';
+                        var action = $(this).attr('action') || '';
+                        var value = $(this).val() || '';
+
+                        var match = (href + action + value).match(/group[_\-]?id?[=\/](\d+)/i);
+                        if (match) {
+                            groupId = parseInt(match[1]);
+                            console.log('RFS: Found group ID in links/forms:', groupId);
+                            return false; // break
+                        }
+                    });
+                }
+
+                // Method 3: Look in URL paths and query strings more broadly
+                if (groupId === 0) {
+                    var currentUrl = window.location.href;
+                    var pathMatch = currentUrl.match(/group[s]?[\/\-_]?(\d+)|(\d+)[\/\-_]?group/i);
+                    if (pathMatch) {
+                        groupId = parseInt(pathMatch[1] || pathMatch[2]);
+                        console.log('RFS: Found group ID in URL:', groupId);
+                    }
+                }
+
+                // Method 4: Look for any element containing "TINSPECTION" or similar group name
+                if (groupId === 0) {
+                    $('*').each(function() {
+                        var $el = $(this);
+                        var text = $el.text();
+                        var classes = $el.attr('class') || '';
+                        var id = $el.attr('id') || '';
+
+                        // Look for patterns that might contain group info
+                        if (text.indexOf('INSPECTION') !== -1 || text.indexOf('group') !== -1) {
+                            // Try to find any number that might be a group ID
+                            var numberMatch = (text + classes + id).match(/(\d+)/);
+                            if (numberMatch && parseInt(numberMatch[1]) > 0) {
+                                groupId = parseInt(numberMatch[1]);
+                                console.log('RFS: Found potential group ID in content:', groupId);
+                                return false; // break
+                            }
+                        }
+                    });
+                }
+
+                // Method 5: Try AJAX call to get current user's groups
+                if (groupId === 0) {
+                    $.ajax({
+                        url: '<?php //echo admin_url("admin-ajax.php"); 
+                                ?>',
+                        type: 'POST',
+                        async: false, // Synchronous for immediate result
+                        data: {
+                            action: 'rfs_get_current_user_groups',
+                            nonce: '<?php //echo wp_create_nonce("rfs_get_current_user_groups"); 
+                                    ?>'
+                        },
+                        success: function(response) {
+                            if (response.success && response.data.length > 0) {
+                                groupId = parseInt(response.data[0]); // Use first group
+                                console.log('RFS: Found group ID via AJAX:', groupId);
+                            }
+                        }
+                    });
+                }
+
+                console.log('RFS: Final detected group ID:', groupId);
+            }
+
+            // Try multiple times to find and add buttons
+            var attempts = 0;
+            var maxAttempts = 5;
+
+            function tryAddingButtons() {
+                attempts++;
+                console.log('RFS: Attempt', attempts, 'to add email buttons');
+
+                var buttonsAdded = false;
+
+                // Look for table rows that contain email addresses
+                $('table tr, tbody tr').each(function() {
+                    var $row = $(this);
+                    var rowText = $row.text();
+
+                    // Skip header rows
+                    if (rowText.toLowerCase().indexOf('name') !== -1 && rowText.toLowerCase().indexOf('email') !== -1) {
+                        return true; // continue
+                    }
+
+                    // Look for email patterns
+                    if (rowText.match(/@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/)) {
+                        // Check if this row already has an email button
+                        if ($row.find('.rfs-individual-email-btn').length === 0) {
+                            // Try to extract user ID from various sources
+                            var userId = extractUserIdFromRow($row);
+                            if (userId) {
+                                addEmailButtonToRow($row, userId);
+                                buttonsAdded = true;
+                                console.log('RFS: Added email button for user', userId);
+                            }
+                        }
+                    }
+                });
+
+                // If no buttons were added and we haven't reached max attempts, try again
+                if (!buttonsAdded && attempts < maxAttempts) {
+                    setTimeout(tryAddingButtons, 2000); // Try again in 2 seconds
+                } else if (buttonsAdded) {
+                    console.log('RFS: Successfully added email buttons');
+                } else {
+                    console.log('RFS: Could not find suitable elements for email buttons after', maxAttempts, 'attempts');
+                }
+            }
+
+            function extractUserIdFromRow($row) {
+                var userId = null;
+
+                // Method 1: Look for data attributes
+                userId = $row.data('user-id') || $row.attr('data-user-id');
+                if (userId) return userId;
+
+                // Method 2: Look for hidden inputs or form elements
+                $row.find('input, select, button').each(function() {
+                    var name = $(this).attr('name') || '';
+                    var value = $(this).val() || '';
+                    var id = $(this).attr('id') || '';
+
+                    // Check for user ID in various forms
+                    if ((name.indexOf('user') !== -1 || id.indexOf('user') !== -1) && value.match(/^\d+$/)) {
+                        userId = value;
+                        return false; // break
+                    }
+
+                    // Check for user ID in data attributes
+                    var dataUserId = $(this).data('user-id') || $(this).attr('data-user-id');
+                    if (dataUserId) {
+                        userId = dataUserId;
+                        return false; // break
+                    }
+                });
+                if (userId) return userId;
+
+                // Method 3: Look for links with user IDs (profile links, etc.)
+                $row.find('a').each(function() {
+                    var href = $(this).attr('href') || '';
+                    var match = href.match(/user[_\-]?id?[=\/](\d+)/i);
+                    if (match) {
+                        userId = match[1];
+                        return false; // break
+                    }
+
+                    // Look for WordPress user profile URLs
+                    var profileMatch = href.match(/\/author\/[^\/]+\/|\/user\/(\d+)|profile.*user.*(\d+)/i);
+                    if (profileMatch) {
+                        userId = profileMatch[1] || profileMatch[2];
+                        return false; // break
+                    }
+                });
+                if (userId) return userId;
+
+                // Method 4: Store email for server-side lookup (better than hash)
+                var emailMatch = $row.text().match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
+                if (emailMatch) {
+                    // Use email as identifier - server will resolve to user ID
+                    return 'email:' + emailMatch[1];
+                }
+
+                return null;
+            }
+
+            function createSafeId(userId) {
+                return userId.toString().replace(/[^a-zA-Z0-9]/g, '-');
+            }
+
+            function addEmailButtonToRow($row, userId) {
+                // Use the dynamically detected group ID
+                var currentGroupId = groupId || <?php //echo intval($group_id); 
+                                                ?> || 0;
+                console.log('groud id current', currentGroupId);
+
+                // get enrolled users  by group id
+                //  let enrolled_users = <?php //echo get_group_users_progress_json($group_id);
+                                            ?>;
+                // console.log('enrolled_users', enrolled_users);
+
+                var safeUserId = createSafeId(userId);
+
+                var buttonHtml = '<div class="rfs-user-email-container">' +
+                    '<button class="rfs-individual-email-btn" data-user-id="' + userId + '" data-group-id="' + currentGroupId + '" data-dynamic-group-id="true">' +
+                    '📧 Send Email' +
+                    '</button>' +
+                    '<span class="rfs-email-status" id="email-status-' + safeUserId + '"></span>' +
+                    '</div>';
+
+                console.log('RFS: Adding button for user', userId, 'with group ID', currentGroupId);
+
+                // Try to find the best place to add the button
+                var $lastCell = $row.find('td:last-child');
+                if ($lastCell.length) {
+                    $lastCell.append(buttonHtml);
+                } else {
+                    $row.append('<td>' + buttonHtml + '</td>');
+                }
+            }
+
+            // Handle email button clicks
+            $(document).on('click', '.rfs-individual-email-btn', function(e) {
+                e.preventDefault();
+
+                var $button = $(this);
+                var userId = $button.data('user-id');
+                var buttonGroupId = $button.data('group-id');
+                var $status = $('#email-status-' + createSafeId(userId));
+
+                // Use the current detected group ID if button's group ID is 0
+                var finalGroupId = buttonGroupId || groupId || 0;
+
+                console.log('RFS: Email button clicked - User ID:', userId, 'Button Group ID:', buttonGroupId, 'Current Group ID:', groupId, 'Final Group ID:', finalGroupId);
+
+                if (!userId || !finalGroupId) {
+                    alert('Error: Missing user or group information. User ID: ' + userId + ', Final Group ID: ' + finalGroupId);
+                    return;
+                }
+
+                if (!confirm('Send email to this user?')) {
+                    return;
+                }
+
+                // Disable button and show loading
+                $button.prop('disabled', true).text('Sending...');
+                $status.removeClass('rfs-email-success rfs-email-error').text('');
+
+                $.ajax({
+                    url: '<?php //echo admin_url("admin-ajax.php"); 
+                            ?>',
+                    type: 'POST',
+                    data: {
+                        action: 'rfs_send_individual_user_email',
+                        user_id: userId,
+                        group_id: finalGroupId,
+                        nonce: '<?php //echo wp_create_nonce("rfs_send_individual_user_email"); 
+                                ?>'
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            $status.addClass('rfs-email-success').text('✓ Sent!');
+                            $button.text('✓ Email Sent');
+
+                            // Reset button after 3 seconds
+                            setTimeout(function() {
+                                $button.prop('disabled', false).text('📧 Send Email');
+                                $status.text('');
+                            }, 3000);
+                        } else {
+                            $status.addClass('rfs-email-error').text('✗ Failed: ' + (response.data || 'Unknown error'));
+                            $button.prop('disabled', false).text('📧 Send Email');
+                        }
+                    },
+                    error: function() {
+                        $status.addClass('rfs-email-error').text('✗ Request failed');
+                        $button.prop('disabled', false).text('📧 Send Email');
+                    }
+                });
+            });
+
+            // Start trying to add buttons
+            setTimeout(tryAddingButtons, 1000);
+        });
+    </script> -->
+<?php
+}
+
+
+
+//  sunder code starts ==========
+// add_action("wp_footer", function () {
+//     rfs_send_inprogress_course_trigger_email(108, 6524, 'inprogress');
+// });
+
+// Enhanced email sending function for inprogress course triggers
+function rfs_send_inprogress_course_trigger_email($user_id, $group_id, $trigger_type, $course_id = null)
+{
+
+    // Check if custom email is enabled
+    $custom_email_enable = get_option('wdm_custom_email_enable_completed', 'off');
+    if ($custom_email_enable !== 'on') {
+        return false; // Email not enabled
+    }
+
+    // Get user data
+    $user = get_userdata($user_id);
+    if (!$user) {
+        return false; // Invalid user
+    }
+
+    // Get email settings
+    $subject = get_option('wdm_custom_email_sub_completed', '');
+    $body = get_option('wdm_custom_email_body_completed', '');
+
+    // Don't send if subject or body is empty
+    if (empty($subject) || empty($body)) {
+        return false;
+    }
+
+    // Clean up the body content from WordPress editor
+    $body = wp_kses_post($body);
+    $body = wpautop($body); // Convert line breaks to <p> tags
+
+    // Enhanced variable replacements for course triggers
+    $course = $course_id ? get_post($course_id) : null;
+    $group = get_post($group_id);
+
+    // Calculate days since enrollment
+    $days_since_enrollment = '';
+    if ($course_id) {
+        $course_access_time = get_user_meta($user_id, 'course_' . $course_id . '_access_from', true);
+        if ($course_access_time) {
+            $days_since_enrollment = floor((time() - $course_access_time) / (24 * 60 * 60));
+        }
+    }
+
+    $replacements = [
+        '{group_title}' => $group->post_title ?? '',
+        '{user_email}' => $user->user_email ?? '',
+        '{user_first_name}' => $user->first_name ?? '',
+        '{user_last_name}' => $user->last_name ?? '',
+        '{user_display_name}' => $user->display_name ?? '',
+        '{course_title}' => $course->post_title ?? '',
+        '{course_url}' => $course_id ? get_permalink($course_id) : '',
+        '{days_since_enrollment}' => $days_since_enrollment,
+        '{trigger_type}' => $trigger_type,
+        '{trigger_days}' => get_option('rfs_course_trigger_days', ''),
+    ];
+
+    // Replace variables in subject and body
+    $subject = strtr($subject, $replacements);
+    $body = strtr($body, $replacements);
+
+    // Set email headers
+    $headers = array(
+        'Content-Type: text/html; charset=UTF-8',
+        'From: ' . get_option('blogname') . ' <' . get_option('admin_email') . '>'
+    );
+
+    // Send the email
+    $sent = wp_mail($user->user_email, $subject, $body, $headers);
+
+    // Log the email sending attempt
+    if (defined('WP_DEBUG') && WP_DEBUG) {
+        error_log(sprintf(
+            'RFS Course Trigger Email - Type: %s, User: %d, Course: %d, Group: %d, Sent: %s',
+            $trigger_type,
+            $user_id,
+            $course_id,
+            $group_id,
+            $sent ? 'Yes' : 'No'
+        ));
+    }
+
+    return $sent;
+}
+
+// add_action('wp_ajax_get_group_users_progress', 'get_group_users_progress_json');
+// add_action('wp_ajax_nopriv_get_group_users_progress', 'get_group_users_progress_json');
+// add_action('wp_footer', 'get_group_users_progress_json', 10, 1);
+// function get_group_users_progress_json($group_id)
+// {
+//     if (!is_page('groups-dashboard')) {
+//         return;
+//     }
+
+//     if (empty($group_id)) {
+//         wp_send_json_error(['message' => 'Missing group_id']);
+//     }
+
+//     $group_users   = learndash_get_groups_user_ids($group_id);
+//     $group_courses = learndash_group_enrolled_courses($group_id);
+//     $results       = [];
+
+//     foreach ($group_users as $user_id) {
+//         $has_not_started   = false;
+//         $has_not_completed = false;
+
+//         foreach ($group_courses as $course_id) {
+//             $course_progress = learndash_user_get_course_progress($user_id, $course_id);
+
+//             if (empty($course_progress)) {
+//                 $has_not_started   = true;
+//                 $has_not_completed = true;
+//                 break;
+//             }
+
+//             if (!learndash_course_completed($user_id, $course_id)) {
+//                 $has_not_completed = true;
+//             }
+//         }
+
+//         $results[] = [
+//             'user_id'           => $user_id,
+//             'has_not_started'   => $has_not_started,
+//             'has_not_completed' => $has_not_completed,
+//         ];
+//     }
+//     $html = '<div style="display:none;" id="group_users_progress">' . json_encode($results) . '</div>';
+//     return $html;
+// }
+
+
+
+//  sunder code ends ==========
+
+/**
+ * Show theme header inside LearnDash Focus Mode
+ */
+add_action('template_redirect', function () {
+    remove_action('wp_head', 'learndash_focus_mode_remove_theme_header');
+});
+
+
+// function to check either the user is pass on quiz using quiz id and course id and user id
+
+function is_user_pass_quiz($user_id, $quiz_id, $course_id)
+{
+    $quiz_progress = learndash_user_get_quiz_progress($user_id, $quiz_id, $course_id);
+
+    if (empty($quiz_progress)) {
+        return false;
+    }
+    $last_attempt = end($quiz_progress);
+    if (isset($last_attempt['pass']) && $last_attempt['pass'] === 1) {
+        return true;
+    }
+    return false;
+}
+
+// function to check the  number of attempts of the user on the quiz
+function get_number_of_attempts($user_id, $quiz_id, $course_id)
+{
+    $quiz_progress = learndash_user_get_quiz_progress($user_id, $quiz_id, $course_id);
+    if (empty($quiz_progress)) {
+        return 0;
+    }
+    return count($quiz_progress);
+}
+
+function get_best_score($user_id, $quiz_id, $course_id)
+{
+    $quiz_progress = learndash_user_get_quiz_progress($user_id, $quiz_id, $course_id);
+    if (empty($quiz_progress)) {
+        return 0;
+    }
+
+    // Get the last attempt
+    $last_attempt = end($quiz_progress);
+    return $last_attempt['score'];
+
+    // Get score from the last attempt
+    if (isset($last_attempt['score']) && !empty($last_attempt['score'])) {
+        return intval($last_attempt['score']);
+    }
+
+    return 0;
+}
+
+
+// shyam added code to fix download csv as txt file 
+
+
+function wdm_force_csv_download()
+{
+    if (isset($_GET['download_demo_csv']) && $_GET['download_demo_csv'] == '1') {
+        $file = get_stylesheet_directory() . '/demo.csv'; // Full path on server
+        if (file_exists($file)) {
+            header('Content-Description: File Transfer');
+            header('Content-Type: text/csv');
+            header('Content-Disposition: attachment; filename="demo.csv"');
+            header('Expires: 0');
+            header('Cache-Control: must-revalidate');
+            header('Pragma: public');
+            header('Content-Length: ' . filesize($file));
+            readfile($file);
+            exit;
+        }
+    }
+}
+add_action('init', 'wdm_force_csv_download');
+
+
+
+function rfs_get_team_member_ids()
+{
+
+    $current_user_id = get_current_user_id();
+
+    // Check if the current user is a team leader
+    $is_team_leader = get_user_meta($current_user_id, 'team_leader', true) === 'on';
+    if (!$is_team_leader) {
+        return []; // Not a team leader → return empty
+    }
+
+    // Get the team name (string)
+    $team_name = get_user_meta($current_user_id, 'team', true);
+
+    if (empty($team_name)) {
+        return [];
+    }
+
+    // Get users in same team (only user IDs)
+    $user_ids = get_users([
+        'meta_key'   => 'team',
+        'meta_value' => $team_name,
+        'fields'     => 'ID',
+    ]);
+
+    return $user_ids;
+}
+
+
+
+
+add_shortcode('team_management', function () {
+
+    $user_id = get_current_user_id();
+
+    // Check if current user is a team leader
+    $is_team_leader = get_user_meta($user_id, 'team_leader', true) === 'on';
+    if (!$is_team_leader) {
+        return "<p>You do not have permission to view this page.</p>";
+    }
+
+    // Get organisation and team
+    $organisation = get_user_meta($user_id, 'organisation_name', true) ?: 'Organisation';
+    $team_name    = get_user_meta($user_id, 'team', true) ?: 'Team';
+
+    ob_start();
+
+    // Page heading
+    echo "<h1>{$organisation} {$team_name} - Fire Safety Training Portal</h1>";
+
+    // Check if lesson_id is in URL (for the training dashboard view)
+    $lesson_id = isset($_GET['lesson_id']) ? intval($_GET['lesson_id']) : 0;
+    if ($lesson_id) {
+        $lesson_name = get_the_title($lesson_id);
+        echo "<h2>{$team_name} {$lesson_name} Training Dashboard</h2>";
+    }
+
+    // Get team member IDs
+    $team_member_ids = rfs_get_team_member_ids();
+
+    if (!empty($team_member_ids)) {
+
+        echo '<table border="1" cellpadding="5" cellspacing="0">';
+        echo '<thead><tr>';
+        echo '<th>Name</th>';
+        echo '<th>E-mail</th>';
+        echo '<th>Groups</th>';
+        echo '<th>Course Progress</th>';
+        echo '<th>Certificate</th>';
+        echo '</tr></thead>';
+        echo '<tbody>';
+
+        foreach ($team_member_ids as $uid) {
+
+            $user_info = get_userdata($uid);
+            if (!$user_info) continue;
+
+            $first_name = $user_info->first_name ?: $user_info->display_name;
+            $last_name  = $user_info->last_name;
+            $email      = $user_info->user_email;
+
+            // ---- GET USER GROUP TITLES ----
+            $group_titles = [];
+            if (function_exists('learndash_get_users_group_ids')) {
+                $group_ids = learndash_get_users_group_ids($uid);
+                if (!empty($group_ids)) {
+                    foreach ($group_ids as $group_id) {
+                        $title = get_the_title($group_id);
+                        if ($title) {
+                            $group_titles[] = $title;
+                        }
+                    }
+                }
+            }
+            $group_names_str = !empty($group_titles) ? implode(', ', $group_titles) : '-';
+
+            // Course progress
+            $progress = '';
+            if ($lesson_id && function_exists('ld_course_progress')) {
+                $progress = do_shortcode("[ld_course_progress user_id='{$uid}' course_id='{$lesson_id}']");
+            }
+
+            // Certificate link
+            $certificate = '';
+            if ($lesson_id && function_exists('ld_certificate_link')) {
+                $certificate = do_shortcode("[ld_certificate_link course_id='{$lesson_id}' user_id='{$uid}']");
+            }
+
+            echo '<tr>';
+            echo '<td>' . esc_html($first_name . ' ' . $last_name) . '</td>';
+            echo '<td>' . esc_html($email) . '</td>';
+            echo '<td>' . esc_html($group_names_str) . '</td>';
+            echo '<td>' . $progress . '</td>';
+            echo '<td>' . $certificate . '</td>';
+            echo '</tr>';
+        }
+
+        echo '</tbody>';
+        echo '</table>';
+    } else {
+        echo '<p>No team members found.</p>';
+    }
+
+    return ob_get_clean();
+});

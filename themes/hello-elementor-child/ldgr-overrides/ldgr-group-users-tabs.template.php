@@ -19,125 +19,126 @@ defined('ABSPATH') || exit;
 
 ?>
 <style>
-   /* Custom Email Popup Styles */
-.ldgr-lightbox {
-    display: none;
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(0, 0, 0, 0.5);
-    z-index: 9999;
-    align-items: center;
-    justify-content: center;
-}
-
-.ldgr-lightbox.show {
-    display: flex;
-}
-
-.ldgr-popup {
-    background-color: white;
-    border-radius: 8px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-    max-width: 600px;
-    width: 90%;
-    max-height: 80vh;
-    overflow-y: auto;
-    position: relative;
-    animation: popupFadeIn 0.3s ease-out;
-}
-
-.ldgr-popup .ldgr-icon-Close {
-    position: absolute;
-    top: 15px;
-    right: 15px;
-    cursor: pointer;
-    font-size: 18px;
-    color: #666;
-    z-index: 10;
-}
-
-.ldgr-popup .ldgr-icon-Close:hover {
-    color: #333;
-}
-
-.ldgr-popup-title {
-    margin: 0;
-    padding: 20px 20px 10px 20px;
-    border-bottom: 1px solid #eee;
-    font-size: 18px;
-    font-weight: 600;
-}
-
-.ldgr-popup-content {
-    padding: 20px;
-}
-
-.group-email-content-popup .success-message {
-    display: block;
-    margin-bottom: 15px;
-    min-height: 20px;
-}
-
-.ldgr-eg-actions {
-    margin-top: 20px;
-    text-align: right;
-    padding-top: 15px;
-    border-top: 1px solid #eee;
-}
-
-.ldgr-eg-actions .ldgr-btn {
-    margin-left: 10px;
-    padding: 8px 16px;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-block;
-}
-
-.ldgr-btn.custom-email-cancel {
-    background-color: #f5f5f5;
-    color: #666;
-}
-
-.ldgr-btn.custom-email-cancel:hover {
-    background-color: #e5e5e5;
-}
-
-@keyframes popupFadeIn {
-    from {
-        opacity: 0;
-        transform: scale(0.9);
+    /* Custom Email Popup Styles */
+    .ldgr-lightbox {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.5);
+        z-index: 9999;
+        align-items: center;
+        justify-content: center;
     }
-    to {
-        opacity: 1;
-        transform: scale(1);
-    }
-}
 
-/* Responsive */
-@media (max-width: 768px) {
+    .ldgr-lightbox.show {
+        display: flex;
+    }
+
     .ldgr-popup {
-        width: 95%;
-        margin: 20px;
+        background-color: white;
+        border-radius: 8px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        max-width: 600px;
+        width: 90%;
+        max-height: 80vh;
+        overflow-y: auto;
+        position: relative;
+        animation: popupFadeIn 0.3s ease-out;
     }
-    
-    .ldgr-popup-title {
-        padding: 15px 15px 10px 15px;
-        font-size: 16px;
-    }
-    
-    .ldgr-popup-content {
-        padding: 15px;
-    }
-}
-.mce-btn-group button{
-    background: none;
-}
 
+    .ldgr-popup .ldgr-icon-Close {
+        position: absolute;
+        top: 15px;
+        right: 15px;
+        cursor: pointer;
+        font-size: 18px;
+        color: #666;
+        z-index: 10;
+    }
+
+    .ldgr-popup .ldgr-icon-Close:hover {
+        color: #333;
+    }
+
+    .ldgr-popup-title {
+        margin: 0;
+        padding: 20px 20px 10px 20px;
+        border-bottom: 1px solid #eee;
+        font-size: 18px;
+        font-weight: 600;
+    }
+
+    .ldgr-popup-content {
+        padding: 20px;
+    }
+
+    .group-email-content-popup .success-message {
+        display: block;
+        margin-bottom: 15px;
+        min-height: 20px;
+    }
+
+    .ldgr-eg-actions {
+        margin-top: 20px;
+        text-align: right;
+        padding-top: 15px;
+        border-top: 1px solid #eee;
+    }
+
+    .ldgr-eg-actions .ldgr-btn {
+        margin-left: 10px;
+        padding: 8px 16px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+    }
+
+    .ldgr-btn.custom-email-cancel {
+        background-color: #f5f5f5;
+        color: #666;
+    }
+
+    .ldgr-btn.custom-email-cancel:hover {
+        background-color: #e5e5e5;
+    }
+
+    @keyframes popupFadeIn {
+        from {
+            opacity: 0;
+            transform: scale(0.9);
+        }
+
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .ldgr-popup {
+            width: 95%;
+            margin: 20px;
+        }
+
+        .ldgr-popup-title {
+            padding: 15px 15px 10px 15px;
+            font-size: 16px;
+        }
+
+        .ldgr-popup-content {
+            padding: 15px;
+        }
+    }
+
+    .mce-btn-group button {
+        background: none;
+    }
 </style>
 
 <form id='wdm_search_submit' method='post'>
@@ -184,7 +185,8 @@ defined('ABSPATH') || exit;
                 <div>
                     <span class="ldgr-curr-icon">
                         <!-- <i class="ldgr-icon-Language"></i> -->
-                        <?php $instance->display_group_image($group_id, 50); ?>
+                        <?php //$instance->display_group_image($group_id, 50); 
+                        ?>
                     </span>
                     <input type="hidden" id="ldgr-edit-group-image" name="ldgr-edit-group-image" value="" />
                     <span class="ldgr-ch-icon ldgr-color"><i class="ldgr-icon-Edit"></i><?php esc_html_e('Change image', 'wdm_ld_group'); ?></span>
@@ -235,6 +237,8 @@ defined('ABSPATH') || exit;
                                         <input type="text" class="ldgr-textbox" name='wdm_members_email[]' />
                                         <span class="ldgr-field-error"></span>
                                     </div>
+
+
                                     <?php
                                     if (! empty($dynamic_fields) && is_array($dynamic_fields)) {
                                         $dynamic_field_class = new \LdGroupRegistration\Modules\Classes\Ld_Group_Registration_Dynamic_Fields();
@@ -256,7 +260,8 @@ defined('ABSPATH') || exit;
                             </div>
                             <div class="ldgr-eg-actions">
                                 <span class="ldgr-btn add-usr-cancel"><?php esc_html_e('Cancel', 'wdm_ld_group'); ?></span>
-                                <span id="ldgr-add-users-submit" class="ldgr-btn ldgr-bg-color solid"><?php esc_html_e('Submit', 'wdm_ld_group'); ?></span>
+                                <!-- <span id="ldgr-add-users-submits" class="ldgr-btn ldgr-bg-color solid"><?php esc_html_e('Submit', 'wdm_ld_group'); ?></span> -->
+                                <span id="ldgr-add-users-submit-custom" class="ldgr-btn ldgr-bg-color solid"><?php esc_html_e('Submit', 'wdm_ld_group'); ?></span>
                                 <?php wp_nonce_field('ldgr_enroll_users', 'ldgr_enroll_users_nonce'); ?>
                             </div>
                         </form>
@@ -278,13 +283,14 @@ defined('ABSPATH') || exit;
                                     </div>
                                 </div>
                                 <div class="ldgr-dlcsv">
-                                    <a download href="<?php echo esc_url(plugins_url('modules/sample/demo.csv', WDM_LDGR_PLUGIN_FILE)); ?>" title="<?php echo esc_html__('Download sample csv', 'wdm_ld_group'); ?>">
+                                    <a href="<?php echo esc_url(add_query_arg('download_demo_csv', '1', home_url('/'))); ?>">
                                         <i class="ldgr-icon-Download"></i>
                                     </a>
                                     <span class="ldgr-color dlcsv-txt">
                                         <?php esc_html_e('Download Sample CSV', 'wdm_ld_group'); ?>
                                     </span>
                                 </div>
+
                             </div>
                             <div class="ldgr-eg-actions">
                                 <span class="ldgr-btn upload-csv-cancel"><?php esc_html_e('Cancel', 'wdm_ld_group'); ?></span>
@@ -308,206 +314,179 @@ defined('ABSPATH') || exit;
 </div>
 
 <style>
-/* Custom Email Popup Styles */
-.rfs-custom-email-lightbox {
-    display: none;
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(0, 0, 0, 0.5);
-    z-index: 9999;
-    align-items: center;
-    justify-content: center;
-}
-
-.rfs-custom-email-lightbox.show {
-    display: flex;
-}
-
-.rfs-custom-email-lightbox .ldgr-popup {
-    background-color: white;
-    border-radius: 8px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-    max-width: 600px;
-    width: 90%;
-    max-height: 80vh;
-    overflow-y: auto;
-    position: relative;
-    animation: popupFadeIn 0.3s ease-out;
-}
-
-.rfs-custom-email-lightbox .ldgr-popup .ldgr-icon-Close {
-    position: absolute;
-    top: 15px;
-    right: 15px;
-    cursor: pointer;
-    font-size: 18px;
-    color: #666;
-    z-index: 10;
-}
-
-.rfs-custom-email-lightbox .ldgr-popup .ldgr-icon-Close:hover {
-    color: #333;
-}
-
-.rfs-custom-email-lightbox .ldgr-popup-title {
-    margin: 0;
-    padding: 20px 20px 10px 20px;
-    border-bottom: 1px solid #eee;
-    font-size: 18px;
-    font-weight: 600;
-}
-
-.rfs-custom-email-lightbox .ldgr-popup-content {
-    padding: 20px;
-}
-
-.rfs-custom-email-lightbox .group-email-content-popup .success-message {
-    display: block;
-    margin-bottom: 15px;
-    min-height: 20px;
-}
-
-.rfs-custom-email-lightbox .ldgr-eg-actions {
-    margin-top: 20px;
-    text-align: right;
-    padding-top: 15px;
-    border-top: 1px solid #eee;
-}
-
-.rfs-custom-email-lightbox .ldgr-eg-actions .ldgr-btn {
-    margin-left: 10px;
-    padding: 8px 16px;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-block;
-}
-
-.rfs-custom-email-lightbox .ldgr-btn.custom-email-cancel {
-    background-color: #f5f5f5;
-    color: #666;
-}
-
-.rfs-custom-email-lightbox .ldgr-btn.custom-email-cancel:hover {
-    background-color: #e5e5e5;
-}
-
-.rfs-custom-email-lightbox .ldgr-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
-.rfs-custom-email-lightbox .ldgr-btn:disabled:hover {
-    background-color: inherit;
-}
-
-.rfs-email-loader {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 15px;
-    margin-top: 15px;
-    background-color: #f9f9f9;
-    border-radius: 4px;
-    border: 1px solid #e5e5e5;
-}
-
-.rfs-email-loader.hide {
-    display: none;
-}
-
-.rfs-email-loader .dashicons {
-    margin-right: 8px;
-    color: #0073aa;
-}
-
-.rfs-email-loader .loader-text {
-    color: #666;
-    font-style: italic;
-}
-
-.dashicons.spin {
-    animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
-}
-
-@keyframes popupFadeIn {
-    from {
-        opacity: 0;
-        transform: scale(0.9);
+    /* Custom Email Popup Styles */
+    .rfs-custom-email-lightbox {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.5);
+        z-index: 9999;
+        align-items: center;
+        justify-content: center;
     }
-    to {
-        opacity: 1;
-        transform: scale(1);
-    }
-}
 
-/* Responsive */
-@media (max-width: 768px) {
+    .rfs-custom-email-lightbox.show {
+        display: flex;
+    }
+
     .rfs-custom-email-lightbox .ldgr-popup {
-        width: 95%;
-        margin: 20px;
+        background-color: white;
+        border-radius: 8px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        max-width: 600px;
+        width: 90%;
+        max-height: 80vh;
+        overflow-y: auto;
+        position: relative;
+        animation: popupFadeIn 0.3s ease-out;
     }
-    
+
+    .rfs-custom-email-lightbox .ldgr-popup .ldgr-icon-Close {
+        position: absolute;
+        top: 15px;
+        right: 15px;
+        cursor: pointer;
+        font-size: 18px;
+        color: #666;
+        z-index: 10;
+    }
+
+    .rfs-custom-email-lightbox .ldgr-popup .ldgr-icon-Close:hover {
+        color: #333;
+    }
+
     .rfs-custom-email-lightbox .ldgr-popup-title {
-        padding: 15px 15px 10px 15px;
-        font-size: 16px;
+        margin: 0;
+        padding: 20px 20px 10px 20px;
+        border-bottom: 1px solid #eee;
+        font-size: 18px;
+        font-weight: 600;
     }
-    
+
     .rfs-custom-email-lightbox .ldgr-popup-content {
-        padding: 15px;
+        padding: 20px;
     }
-}
+
+    .rfs-custom-email-lightbox .group-email-content-popup .success-message {
+        display: block;
+        margin-bottom: 15px;
+        min-height: 20px;
+    }
+
+    .rfs-custom-email-lightbox .ldgr-eg-actions {
+        margin-top: 20px;
+        text-align: right;
+        padding-top: 15px;
+        border-top: 1px solid #eee;
+    }
+
+    .rfs-custom-email-lightbox .ldgr-eg-actions .ldgr-btn {
+        margin-left: 10px;
+        padding: 8px 16px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+    }
+
+    .rfs-custom-email-lightbox .ldgr-btn.custom-email-cancel {
+        background-color: #f5f5f5;
+        color: #666;
+    }
+
+    .rfs-custom-email-lightbox .ldgr-btn.custom-email-cancel:hover {
+        background-color: #e5e5e5;
+    }
+
+    .rfs-custom-email-lightbox .ldgr-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .rfs-custom-email-lightbox .ldgr-btn:disabled:hover {
+        background-color: inherit;
+    }
+
+    .rfs-email-loader {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 15px;
+        margin-top: 15px;
+        background-color: #f9f9f9;
+        border-radius: 4px;
+        border: 1px solid #e5e5e5;
+    }
+
+    .rfs-email-loader.hide {
+        display: none;
+    }
+
+    .rfs-email-loader .dashicons {
+        margin-right: 8px;
+        color: #0073aa;
+    }
+
+    .rfs-email-loader .loader-text {
+        color: #666;
+        font-style: italic;
+    }
+
+    .dashicons.spin {
+        animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+        0% {
+            transform: rotate(0deg);
+        }
+
+        100% {
+            transform: rotate(360deg);
+        }
+    }
+
+    @keyframes popupFadeIn {
+        from {
+            opacity: 0;
+            transform: scale(0.9);
+        }
+
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .rfs-custom-email-lightbox .ldgr-popup {
+            width: 95%;
+            margin: 20px;
+        }
+
+        .rfs-custom-email-lightbox .ldgr-popup-title {
+            padding: 15px 15px 10px 15px;
+            font-size: 16px;
+        }
+
+        .rfs-custom-email-lightbox .ldgr-popup-content {
+            padding: 15px;
+        }
+    }
 </style>
 
-<div class="rfs-custom-email-lightbox" id="ldgr-custom-email-popup">
-    <div class="ldgr-popup">
-        <i class="ldgr-icon-Close"></i>
-        <h3 class="ldgr-popup-title"><?php esc_html_e('Add Custom Email Content', 'wdm_ld_group'); ?></h3>
-        <div class="ldgr-popup-content">
-            <div class="group-email-content-popup">
-                <small class="success-message" style="color:green; font-weight:bold"></small>
-                <form id="group_email_content_form">
-                    <?php
-                    $meta_key = 'group_email_content_' . get_current_user_id();
-                    $email_content = get_post_meta($group_id, $meta_key, true);
-                    $editor_id = 'group_email_content'; // ID for the editor
-                    $settings = array(
-                        'textarea_name' => 'group_email_content', // important to save value via POST
-                        'textarea_rows' => 15,
-                        'media_buttons' => false, // show/hide Add Media button
-                        'teeny'         => true,  // smaller editor
-                        'quicktags'     => false,  // enable basic HTML tags
-                        'editor_class'  => 'inline-editor', // custom class for alignment
-                        'tinymce'       => array(
-                            'height' => 300  // set height in pixels
-                        ),
-                    );
+<?php
 
-                    wp_editor($email_content ?: '', $editor_id, $settings);
-                    ?>
-                    <input type="hidden" id="cpm_group_id" value="<?php echo esc_attr((string) $group_id); ?>">
-                    <div class="ldgr-eg-actions">
-                        <span class="ldgr-btn custom-email-cancel"><?php esc_html_e('Cancel', 'wdm_ld_group'); ?></span>
-                        <button type="submit" class="ldgr-btn ldgr-bg-color solid" id="group_email_send"><?php esc_html_e('Save', 'wdm_ld_group'); ?></button>
-                    </div>
-                    <div class="rfs-email-loader hide">
-                        <span class="dashicons dashicons-update spin"></span>
-                        <span class="loader-text"><?php esc_html_e('Saving email content...', 'wdm_ld_group'); ?></span>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
+$no_image = plugins_url('assets/images/no_image.png', WDM_LDGR_PLUGIN_FILE);
+$company_logo = get_user_meta(get_current_user_id(), 'company_logo', true) ?: $no_image;
+$company_name = get_user_meta(get_current_user_id(), 'company_name', true);
+
+?>
 
 <div class="ldgr-group-single">
     <div class="ldgr-top-banner" style="<?php echo (! empty($colors['banner'])) ? 'background-color: ' . esc_html($colors['banner']) : ''; ?>">
@@ -515,7 +494,13 @@ defined('ABSPATH') || exit;
             <div class="ldgrs-title-wrap">
                 <div>
                     <!-- <i class="ldgr-icon-Language"></i> -->
-                    <?php $instance->display_group_image($group_id, 150); ?>
+                    <?php //$instance->display_group_image($group_id, 150); 
+                    ?>
+
+                    <div class="ldgr-group-image">
+                        <img src="<?php echo esc_url($company_logo); ?>" alt="<?php echo esc_attr($company_name); ?>"
+                            style="width: 80px" />
+                    </div>
                     <div class="ldgr-gr-title-info">
                         <h1><?php echo esc_html(get_the_title($group_id)); ?></h1>
                         <span class="ldgr-u-left">
@@ -551,22 +536,24 @@ defined('ABSPATH') || exit;
         </div>
         <div class="ldgr-right-button-container" style="text-align:end;">
             <!-- ================ sunder codes starts  =====================-->
-            <div class="group-email-content">
-                <button type="button" id="add-custom-email-btn" class="ldgr-btn ldgr-bg-color"><?php esc_html_e('Add custom Email', 'wdm_ld_group'); ?></button>
-            </div>
+            <!-- <div class="group-email-content">
+                <button type="button" id="add-custom-email-btn" class="ldgr-btn ldgr-bg-color"><?php //esc_html_e('Add custom Email', 'wdm_ld_group'); 
+                                                                                                ?></button>
+            </div> -->
             <!--================ sunder codes ends =====================-->
-            <div>
+            <!-- Commented button below to prevent group leaders form updating group detials -->
+            <!-- <div>
                 <div class="ldgr-edit-group ldgr-edit-groups-css ldgr-color">
                     <i class="ldgr-icon-Edit"></i>
                     <?php
-                    printf(
-                        // translators: Group label.
-                        esc_html__('Edit %s details', 'wdm_ld_group'),
-                        \LearnDash_Custom_Label::label_to_lower('group')
-                    );
+                    // printf(
+                    //     // translators: Group label.
+                    //     esc_html__('Edit %s details', 'wdm_ld_group'),
+                    //     \LearnDash_Custom_Label::label_to_lower('group')
+                    // );
                     ?>
                 </div>
-            </div>
+            </div> -->
             <div class="ldgrs-right ldgr-back-to-groups">
                 <div class="ldgrs-edit-wrap">
                     <div>
@@ -627,19 +614,72 @@ defined('ABSPATH') || exit;
 </div>
 <div id="wdm_groups_tab" class="wdm-tabs-wrapper">
     <div class="wdm-tabs-inner-links">
-        
+
         <?php if (! $need_to_restrict) : ?>
             <span class="enroll-new-user ldgr-btn ldgr-bg-color ldgr-mobile"><?php esc_html_e('Enroll New User', 'wdm_ld_group'); ?></span>
         <?php endif; ?>
+
+        <?php
+        /**
+         * Adding custom tab starts 
+         */
+        $ids = array_column($tab_headers, 'id');
+        $new_id = max($ids) + 1; // Automatically gives next unique ID
+
+        $tab_headers[] = [
+            'title' => 'Email Settings',
+            'slug'  => 'ldgr_custom_email_settings',
+            'icon'  => 'http://rfs.local/wp-content/plugins/ld-group-registration/modules/media/custom-icon.svg',
+            'id'    => $new_id,
+        ];
+
+        $tab_contents[] = [
+            'id' => $new_id,
+            'active' => false,
+            'template' => get_stylesheet_directory() . '/ldgr-overrides/custom-email-settings-tab.php',
+            'data' => [
+                'group_id' => $group_id,
+                'new_id' => $new_id,
+            ],
+        ];
+
+        // var_dump($tab_headers);
+
+        ?>
+        <script>
+            jQuery(document).ready(function($) {
+                // $('#ldgr_custom_email_settings').on('click', function(e){
+                //     e.preventDefault();
+                //     $('.tab-link').removeClass('current');
+                //     $(this).parent().addClass('current');
+                //     $('.tab-content').removeClass('current');
+                //     $('#tab-<?php //echo esc_html($new_id); 
+                                ?>').addClass('current');
+                // });
+                $('#wdm_enrolled_users_label').click();
+            });
+        </script>
         <ul class="tabs">
             <?php foreach ($tab_headers as $header) : ?>
+
                 <?php
                 if ($instance->not_required_tab($header)) {
                     continue;
                 }
+
+                if ($header['slug'] == 'ldgr_group_code_label' || $header['slug'] == 'wdm_ldgr_sub_group_label') {
+                    continue;
+                }
                 ?>
-                <li class="tab-link <?php echo (current($tab_headers) === $header) ? 'current' : ''; ?>" data-tab="tab-<?php echo esc_html($header['id']); ?>">
-                    <a href="#" class="wdm-for-desktop">
+                <li class="tab-link <?php echo (current($tab_headers) === $header) ? 'current' : '';
+                                    ?>" data-tab="tab-<?php echo esc_html($header['id']);
+                                                        ?>">
+
+                    <!-- <li class="tab-link <?php //echo ($header['slug'] === 'wdm_enrolled_users_label') ? 'current' : ''; 
+                                                ?>" data-tab="tab-<?php //echo esc_html($header['id']); 
+                                                                    ?>"> -->
+
+                    <a href="#" class="wdm-for-desktop" id="<?php echo $header['slug']; ?>">
                         <?php
                         /**
                          * Dynamic filters for groups dashboard tab headers.
@@ -654,8 +694,8 @@ defined('ABSPATH') || exit;
                         );
                         ?>
                     </a>
-                    <a href="#" class="wdm-for-mobile">
-                        <img src="<?php echo esc_url($header['icon']); ?>">
+                    <a href="#" class="wdm-for-mobile" id="<?php echo $header['slug']; ?>>
+                        <img src=" <?php echo esc_url($header['icon']); ?>">
                         <?php
                         /**
                          * Dynamic filters for groups dashboard tab headers.
@@ -673,9 +713,11 @@ defined('ABSPATH') || exit;
                 </li>
             <?php endforeach; ?>
 
-            <a href="#" class="download-user-report" data-group_id="<?php echo $group_id; ?> "><?php esc_html_e('Download report', 'wdm_ld_group'); ?></a>
+            <!-- <a href="#" class="download-user-report" data-group_id="<?php //echo $group_id; 
+                                                                            ?> "><?php //esc_html_e('Download report', 'wdm_ld_group'); 
+                                                                                                        ?></a> -->
             <?php if (! $need_to_restrict && ($grp_limit_count > 0 || $is_unlimited)) :
-                ?>
+            ?>
                 <span class="enroll-new-user ldgr-btn ldgr-bg-color ldgr-desktop"><?php esc_html_e('Enroll New User', 'wdm_ld_group'); ?></span>
             <?php else : ?>
                 <?php
@@ -694,8 +736,13 @@ defined('ABSPATH') || exit;
         </ul>
     </div>
 
-    <?php foreach ($tab_contents as $content) : ?>
+    <?php
+    // var_dump($tab_contents);
+    foreach ($tab_contents as $content) : ?>
         <?php
+        if ($content['id'] == 3 || $content['id'] == 4) {
+            continue;
+        }
         /**
          * Before groups dashboard tab.
          *
