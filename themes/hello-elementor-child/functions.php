@@ -4341,7 +4341,31 @@ function wdm_force_csv_download()
 }
 add_action('init', 'wdm_force_csv_download');
 
+/**
+ * Get Group Leader User IDs by LearnDash Group ID
+ *
+ * @param int $group_id LearnDash Group ID.
+ * @return array Array of user IDs of group leaders.
+ */
+function get_group_leader_user_ids_by_group_id($group_id)
+{
+    if (empty($group_id) || ! is_numeric($group_id)) {
+        return array(); // Invalid group ID
+    }
 
+    $leaders = learndash_get_groups_administrators($group_id);
+
+    if (empty($leaders)) {
+        return array(); // No leaders found
+    }
+
+    // Extract only the user IDs
+    $leader_ids = array_map(function ($user_obj) {
+        return $user_obj->ID;
+    }, $leaders);
+
+    return $leader_ids;
+}
 
 function rfs_get_team_member_ids()
 {
@@ -4363,14 +4387,242 @@ function rfs_get_team_member_ids()
 
     // Get users in same team (only user IDs)
     $user_ids = get_users([
-        'meta_key'   => 'team',
+        'meta_key' => 'team',
         'meta_value' => $team_name,
-        'fields'     => 'ID',
+        'fields' => 'ID',
     ]);
 
     return $user_ids;
 }
 
+
+// Individual reminder
+add_action('wp_ajax_rfs_send_individual_reminder', function () {
+
+    $user_id  = intval($_POST['user_id']);
+    $group_id = intval($_POST['group_id']);
+
+    // Get user object
+    $user = get_userdata($user_id);
+    if (!$user) {
+        wp_send_json_error("Invalid user");
+    }
+
+    // -----------------------------
+    //  GET GROUP LEADER ID
+    // -----------------------------
+    $group_leaders = get_group_leader_user_ids_by_group_id($group_id);
+    $group_leader_id = !empty($group_leaders) ? intval($group_leaders[0]) : 0;
+
+    // -----------------------------
+    //  GET LOGO OR GROUP THUMBNAIL
+    // -----------------------------
+    $company_logo = $group_leader_id ? get_user_meta($group_leader_id, 'company_logo', true) : '';
+
+    if (!empty($company_logo)) {
+        $final_image = $company_logo;
+    } else {
+        $thumbnail_id  = get_post_thumbnail_id($group_id);
+        $final_image   = $thumbnail_id ? wp_get_attachment_image_url($thumbnail_id, 'full') : '';
+    }
+
+    // -----------------------------
+    //  GET COURSE NAME AND TEAM NAME
+    // -----------------------------
+    $courses = learndash_group_enrolled_courses($group_id);
+    $course_name = !empty($courses) ? get_the_title(reset($courses)) : 'Your Course';
+    $team_name   = get_user_meta($user_id, 'team', true) ?: 'Your Team';
+
+    // -----------------------------
+    //  EMAIL TEMPLATE
+    // -----------------------------
+    $message_template = '
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+</head>
+<body style="margin:0;padding:0;font-family:Arial,sans-serif;background:#f5f5f5;">
+    <div style="max-width:600px;margin:0 auto;background:#ffffff;padding:30px;text-align:center;border-radius:8px;">
+        {image_block}
+
+        <p style="font-size:16px;color:#333;margin:20px 0 10px;">Hi {name},</p>
+        <p style="font-size:14px;color:#555;margin:10px 0 20px;">
+            Your monthly <strong>{coursename}</strong> from the <strong>{teamname}</strong> has arrived.<br>
+            Click the button below to take a look at your courses.
+        </p>
+
+        <a href="{course_link}" style="display:inline-block;background:#1e73be;color:#fff;padding:12px 24px;text-decoration:none;border-radius:4px;font-weight:bold;font-size:14px;">
+            START
+        </a>
+
+        <p style="font-size:12px;color:#999;margin-top:30px;">
+            Thank you<br>
+            
+        </p>
+    </div>
+</body>
+</html>
+';
+
+    $image_block = $final_image
+        ? '<p style="text-align:center;"><img src="' . esc_url($final_image) . '" style="max-width:150px;height:auto;margin-bottom:20px;" /></p>'
+        : '';
+
+    $course_link = !empty($courses) ? get_permalink(reset($courses)) : '#';
+
+    $message = str_replace(
+        ['{name}', '{coursename}', '{teamname}', '{image_block}', '{course_link}'],
+        [$user->first_name ?: $user->display_name, $course_name, $team_name, $image_block, $course_link],
+        $message_template
+    );
+
+    // -----------------------------
+    //   SEND EMAIL (WITHOUT SITE LOGO)
+    // -----------------------------
+    // Backup filters
+    $wp_mail_filters = $GLOBALS['wp_filter']['wp_mail'] ?? null;
+    $wp_mail_content_type_filters = $GLOBALS['wp_filter']['wp_mail_content_type'] ?? null;
+
+    // Remove default email filters to prevent site logo
+    remove_all_filters('wp_mail');
+    remove_all_filters('wp_mail_content_type');
+
+    $headers = ['Content-Type: text/html; charset=UTF-8'];
+
+    $sent = wp_mail(
+        $user->user_email,
+        "Your Training Has Arrived!",
+        $message,
+        $headers
+    );
+
+    // Restore original filters
+    if ($wp_mail_filters !== null) {
+        $GLOBALS['wp_filter']['wp_mail'] = $wp_mail_filters;
+    }
+    if ($wp_mail_content_type_filters !== null) {
+        $GLOBALS['wp_filter']['wp_mail_content_type'] = $wp_mail_content_type_filters;
+    }
+
+    wp_send_json_success("sent");
+});
+
+
+
+
+// Bulk reminder
+add_action('wp_ajax_rfs_send_bulk_reminder', function () {
+    $users = $_POST['users'] ?? [];
+    $group_id = intval($_POST['group_id']);
+
+    if (empty($users) || empty($group_id)) {
+        wp_send_json_error("No users or group provided.");
+    }
+
+    // -----------------------------
+    //  GET GROUP LEADER ID
+    // -----------------------------
+    $group_leaders = get_group_leader_user_ids_by_group_id($group_id);
+    $group_leader_id = !empty($group_leaders) ? intval($group_leaders[0]) : 0;
+
+    // -----------------------------
+    //  GET LOGO OR GROUP THUMBNAIL
+    // -----------------------------
+    $company_logo = $group_leader_id ? get_user_meta($group_leader_id, 'company_logo', true) : '';
+
+    if (!empty($company_logo)) {
+        $final_image = $company_logo;
+    } else {
+        $thumbnail_id  = get_post_thumbnail_id($group_id);
+        $final_image   = $thumbnail_id ? wp_get_attachment_image_url($thumbnail_id, 'full') : '';
+    }
+
+    // -----------------------------
+    //  GET COURSE NAME
+    // -----------------------------
+    $courses = learndash_group_enrolled_courses($group_id);
+    $course_name = !empty($courses) ? get_the_title(reset($courses)) : 'Your Course';
+    $course_link = !empty($courses) ? get_permalink(reset($courses)) : '#';
+
+    // -----------------------------
+    //  EMAIL TEMPLATE
+    // -----------------------------
+    $message_template = '
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+</head>
+<body style="margin:0;padding:0;font-family:Arial,sans-serif;background:#f5f5f5;">
+    <div style="max-width:600px;margin:0 auto;background:#ffffff;padding:30px;text-align:center;border-radius:8px;">
+        {image_block}
+
+        <p style="font-size:16px;color:#333;margin:20px 0 10px;">Hi {name},</p>
+        <p style="font-size:14px;color:#555;margin:10px 0 20px;">
+            Your monthly <strong>{coursename}</strong> from the <strong>{teamname}</strong> has arrived.<br>
+            Click the button below to take a look at your courses.
+        </p>
+
+        <a href="{course_link}" style="display:inline-block;background:#1e73be;color:#fff;padding:12px 24px;text-decoration:none;border-radius:4px;font-weight:bold;font-size:14px;">
+            START
+        </a>
+
+        <p style="font-size:12px;color:#999;margin-top:30px;">
+            Thank you<br>
+            
+        </p>
+    </div>
+</body>
+</html>
+';
+
+    // -----------------------------
+    //   SEND EMAIL TO EACH USER
+    // -----------------------------
+    // Backup filters
+    $wp_mail_filters = $GLOBALS['wp_filter']['wp_mail'] ?? null;
+    $wp_mail_content_type_filters = $GLOBALS['wp_filter']['wp_mail_content_type'] ?? null;
+
+    // Remove default email filters to prevent site logo
+    remove_all_filters('wp_mail');
+    remove_all_filters('wp_mail_content_type');
+
+    foreach ($users as $uid) {
+        $user = get_userdata(intval($uid));
+        if (!$user) continue;
+
+        $team_name = get_user_meta($uid, 'team', true) ?: 'Your Team';
+        $image_block = $final_image
+            ? '<p style="text-align:center;"><img src="' . esc_url($final_image) . '" style="max-width:150px;height:auto;margin-bottom:20px;" /></p>'
+            : '';
+
+        $message = str_replace(
+            ['{name}', '{coursename}', '{teamname}', '{image_block}', '{course_link}'],
+            [$user->first_name ?: $user->display_name, $course_name, $team_name, $image_block, $course_link],
+            $message_template
+        );
+
+        $headers = ['Content-Type: text/html; charset=UTF-8'];
+
+        wp_mail(
+            $user->user_email,
+            "Your Training Has Arrived!",
+            $message,
+            $headers
+        );
+    }
+
+    // Restore original filters
+    if ($wp_mail_filters !== null) {
+        $GLOBALS['wp_filter']['wp_mail'] = $wp_mail_filters;
+    }
+    if ($wp_mail_content_type_filters !== null) {
+        $GLOBALS['wp_filter']['wp_mail_content_type'] = $wp_mail_content_type_filters;
+    }
+
+    wp_send_json_success("sent");
+});
 
 
 
@@ -4378,93 +4630,458 @@ add_shortcode('team_management', function () {
 
     $user_id = get_current_user_id();
 
-    // Check if current user is a team leader
+    // Require team leader role
     $is_team_leader = get_user_meta($user_id, 'team_leader', true) === 'on';
     if (!$is_team_leader) {
         return "<p>You do not have permission to view this page.</p>";
     }
 
-    // Get organisation and team
+    // Organisation + Team
     $organisation = get_user_meta($user_id, 'organisation_name', true) ?: 'Organisation';
-    $team_name    = get_user_meta($user_id, 'team', true) ?: 'Team';
+    $team_name = get_user_meta($user_id, 'team', true) ?: 'Team';
+
+    if (!function_exists('learndash_get_users_group_ids')) {
+        return "<p>LearnDash is not active.</p>";
+    }
+
+    $group_ids = learndash_get_users_group_ids($user_id);
+
+    $selected_group_id = isset($_GET['group_id']) ? intval($_GET['group_id']) : 0;
+
+    $no_image = plugins_url('assets/images/no_image.png', WDM_LDGR_PLUGIN_FILE);
+    $company_logo = get_user_meta(get_current_user_id(), 'company_logo', true) ?: $no_image;
+    $company_name = get_user_meta(get_current_user_id(), 'company_name', true);
 
     ob_start();
+?>
 
-    // Page heading
-    echo "<h1>{$organisation} {$team_name} - Fire Safety Training Portal</h1>";
+    <div class="wdm-select-wrapper">
+        <div class="ldgr-group-listing">
 
-    // Check if lesson_id is in URL (for the training dashboard view)
-    $lesson_id = isset($_GET['lesson_id']) ? intval($_GET['lesson_id']) : 0;
-    if ($lesson_id) {
-        $lesson_name = get_the_title($lesson_id);
-        echo "<h2>{$team_name} {$lesson_name} Training Dashboard</h2>";
-    }
+            <!-- -----------------------------------------
+             SINGLE GROUP VIEW
+        ------------------------------------------- -->
+            <?php if ($selected_group_id && in_array($selected_group_id, $group_ids)):
 
-    // Get team member IDs
-    $team_member_ids = rfs_get_team_member_ids();
+                $group_title = get_the_title($selected_group_id);
+                $courses = learndash_group_enrolled_courses($selected_group_id);
+                //var_dump($courses);
 
-    if (!empty($team_member_ids)) {
+                // Get team-filtered members
+                $all_members = learndash_get_groups_user_ids($selected_group_id);
+                $members = array_filter($all_members, function ($uid) use ($team_name) {
+                    return get_user_meta($uid, 'team', true) === $team_name;
+                });
 
-        echo '<table border="1" cellpadding="5" cellspacing="0">';
-        echo '<thead><tr>';
-        echo '<th>Name</th>';
-        echo '<th>E-mail</th>';
-        echo '<th>Groups</th>';
-        echo '<th>Course Progress</th>';
-        echo '<th>Certificate</th>';
-        echo '</tr></thead>';
-        echo '<tbody>';
+            ?>
+                <div class="ldgr-group-single">
+                    <!-- Banner -->
+                    <div class="ldgr-top-banner"
+                        style="width:100%; display:flex; justify-content:space-between; align-items:center;">
 
-        foreach ($team_member_ids as $uid) {
+                        <div class="ldgrs-left" style="display:flex; align-items:center; gap:15px;">
+                            <div class="ldgr-group-image">
+                                <img src="<?php echo esc_url($company_logo); ?>" alt="<?php echo esc_attr($company_name); ?>"
+                                    style="width:70px; border-radius:6px;" />
+                            </div>
 
-            $user_info = get_userdata($uid);
-            if (!$user_info) continue;
+                            <div>
+                                <h1 style="margin:0; font-size:22px;"><?php echo esc_html($group_title); ?></h1>
+                                <span class="ldgr-u-left" style="font-size:14px; color:#555;">
+                                    <?php echo count($members) . ' member(s)'; ?>
+                                </span>
+                            </div>
+                        </div>
+                        <!-- Small Pie Chart -->
+                        <div id="enroll-chart-box"
+                            style="width:300px; height:90px; display:flex; justify-content:center; align-items:center;">
+                            <canvas id="enrollPieChart" width="90" height="90"></canvas>
+                        </div>
+                        <!-- RIGHT SIDE: PIE CHART + BACK BUTTON -->
+                        <div class="ldgr-right-button-container"
+                            style="display:flex; flex-direction:column; align-items:flex-end; gap:10px;">
+                            <!-- Bulk  Button -->
+                            <div class="rfs-bulk-btns">
+                                <button id="bulk-email-btn-team-management" class="button button-primary">Bulk Send Reminder</button>
 
-            $first_name = $user_info->first_name ?: $user_info->display_name;
-            $last_name  = $user_info->last_name;
-            $email      = $user_info->user_email;
+                            </div>
+                            <!-- Back Button -->
+                            <a href="<?php echo esc_url(remove_query_arg('group_id')); ?>" class="ldgr-btn"
+                                style="margin-top:5px;">
+                                <i class="fa-solid fa-arrow-left"></i>Back to Teams
+                            </a>
+                        </div>
 
-            // ---- GET USER GROUP TITLES ----
-            $group_titles = [];
-            if (function_exists('learndash_get_users_group_ids')) {
-                $group_ids = learndash_get_users_group_ids($uid);
-                if (!empty($group_ids)) {
-                    foreach ($group_ids as $group_id) {
-                        $title = get_the_title($group_id);
-                        if ($title) {
-                            $group_titles[] = $title;
-                        }
-                    }
+                    </div>
+
+                    <!-- TABLE -->
+
+                    <div class="rfs-table-wrapper" style="background:white; padding:15px; border-radius:6px; margin-top:20px;">
+                        <table id="wdm_group" class="dataTable no-footer">
+                            <thead>
+                                <tr>
+                                    <th><input type="checkbox" class="bb-custom-check"></th>
+
+                                    <th class="sorting" data-sort="name">Name</th>
+                                    <th class="sorting" data-sort="email">Email</th>
+                                    <th class="sorting" data-sort="status">Status</th>
+                                    <th>Certificate</th>
+                                    <th>Send Reminder</th>
+
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                <?php if (!empty($members)):
+
+                                    $chart_not_started = 0;
+                                    $chart_started = 0;
+                                    $chart_passed = 0;
+                                    $chart_failed = 0;
+
+                                ?>
+                                    <?php foreach ($members as $uid):
+
+                                        $user_info = get_userdata($uid);
+                                        if (!$user_info)
+                                            continue;
+
+                                        $team = get_user_meta($uid, 'team', true) ?: '-';
+                                        $team_leader = get_user_meta($uid, 'team_leader', true);
+
+                                        //-----------------------------------------
+                                        // LearnDash Status Logic (copied from old UI)
+                                        //-----------------------------------------
+                                        $status_attr = '';
+                                        $status_text = '-';
+                                        $any_course_failed = false;
+
+                                        if (!empty($courses)) {
+                                            foreach ($courses as $course_id) {
+
+                                                if (!sfwd_lms_has_access($course_id, $uid))
+                                                    continue;
+
+                                                $progress = learndash_user_get_course_progress($uid, $course_id);
+                                                $status = $progress['status'] ?? 'unknown';
+
+                                                // Quiz failure check
+                                                $quizzes = learndash_get_course_quiz_list($course_id);
+                                                if (!empty($quizzes)) {
+                                                    foreach ($quizzes as $quiz) {
+                                                        $passed = is_user_pass_quiz($uid, $quiz['id'], $course_id);
+                                                        if (!$passed)
+                                                            $any_course_failed = true;
+                                                    }
+                                                }
+
+                                                if ($status == "not_started") {
+                                                    $status_attr = 'not_started';
+                                                    $status_text = 'Not Started';
+                                                    break;
+                                                } elseif ($status == "in_progress") {
+                                                    $status_attr = 'in_progress';
+                                                    $status_text = 'Started';
+                                                } elseif ($status == "completed") {
+                                                    if ($any_course_failed) {
+                                                        $status_attr = 'completed_failed';
+                                                        $status_text = 'Completed and Failed';
+                                                    } else {
+                                                        $status_attr = 'completed_passed';
+                                                        $status_text = 'Completed and Passed';
+                                                    }
+                                                }
+                                                // count
+                                                if ($status_text === 'Not Started')
+                                                    $chart_not_started++;
+                                                if ($status_text === 'Started')
+                                                    $chart_started++;
+                                                if ($status_text === 'Completed Passed')
+                                                    $chart_passed++;
+                                                if ($status_text === 'Completed Failed')
+                                                    $chart_failed++;
+                                            }
+                                        }
+
+                                        //-----------------------------------------
+                                        // Certificate
+                                        //-----------------------------------------
+                                        $certificate_links = [];
+                                        if (!empty($courses)) {
+                                            foreach ($courses as $course_id) {
+                                                $certificate_id = learndash_get_setting($course_id, 'certificate');
+                                                $certificate_link = learndash_get_course_certificate_link($course_id, $uid);
+
+                                                if (!empty($certificate_id) && !empty($certificate_link)) {
+                                                    $certificate_links[] = $certificate_link;
+                                                }
+                                            }
+                                        }
+                                    ?>
+
+                                        <tr
+                                            data-status="<?php echo esc_attr($status_attr); ?>"
+                                            data-team="<?php echo esc_attr($team); ?>">
+
+                                            <td><input type="checkbox" class="bulk-select-user" data-user-id="<?php echo esc_attr($uid); ?>"></td>
+
+                                            <td data-title="Name">
+                                                <?php echo esc_html($user_info->first_name . " " . $user_info->last_name); ?>
+
+                                            </td>
+
+                                            <td data-title="Email"><?php echo esc_html($user_info->user_email); ?></td>
+
+                                            <td class="rfs-td-data-status" data-title="Status"
+                                                data-status="<?php echo esc_attr($status_attr); ?>">
+                                                <?php echo esc_html($status_text); ?>
+                                            </td>
+
+                                            <td data-title="Certificate">
+                                                <?php if (!empty($certificate_links)): ?>
+                                                    <?php foreach ($certificate_links as $link): ?>
+                                                        <a href="<?php echo esc_url($link); ?>" target="_blank">
+                                                            <span class="ld-icon ld-icon-certificate"></span>
+                                                        </a>
+                                                    <?php endforeach; ?>
+                                                <?php endif; ?>
+                                            </td>
+
+                                            <td data-title="Send reminder" class="ldgr-actions">
+                                                <div class="rfs-action-wrap-td">
+                                                    <div class="rfs-user-email-container">
+                                                        <?php if ($status_attr === 'not_started' || $status_attr === 'in_progress'): ?>
+                                                            <button class="rfs-individual-email-btn"
+                                                                data-user-id="<?php echo esc_attr($uid); ?>"
+                                                                data-group-id="<?php echo esc_attr($selected_group_id); ?>"
+                                                                data-status="<?php echo esc_attr($status_attr); ?>">
+                                                                <i class="fa-solid fa-envelope"></i> Send Reminder
+                                                            </button>
+                                                        <?php else: ?>
+                                                            -
+                                                        <?php endif; ?>
+
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+
+                                    <?php endforeach; ?>
+
+                                <?php else: ?>
+                                    <tr class="odd">
+                                        <td colspan="6" class="dataTables_empty">No users in this team</td>
+                                    </tr>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+
+                </div>
+
+            <?php else: ?>
+
+                <!-- -----------------------------------------
+             ALL GROUPS LIST
+        ------------------------------------------- -->
+
+                <div class="ldgr-company-section">
+                    <div class="lgdr-company-name">
+                        <h1><?php echo esc_html($organisation . " " . $team_name); ?> - Fire Safety Training Portal</h1>
+                    </div>
+                </div>
+
+                <div class="ldgr-group-items list">
+
+                    <?php if (!empty($group_ids)): ?>
+                        <?php foreach ($group_ids as $group_id):
+
+                            $group_title = get_the_title($group_id);
+                            $courses = learndash_group_enrolled_courses($group_id);
+
+                            $all_members = learndash_get_groups_user_ids($group_id);
+                            $members = array_filter($all_members, function ($uid) use ($team_name) {
+                                return get_user_meta($uid, 'team', true) === $team_name;
+                            });
+
+                            $member_count = count($members);
+
+                        ?>
+                            <div class="ldgr-group-item ldgr-per-page" style="margin-top:20px;">
+                                <div class="ldgr-main-group-content">
+
+                                    <div class="rfs-gr-user-container">
+
+                                        <div class="rfs-gr-body-container">
+                                            <h2 class="gr-title">
+                                                <a href="<?php echo esc_url(add_query_arg('group_id', $group_id)); ?>">
+                                                    <?php echo esc_html($group_title); ?>
+                                                </a>
+                                            </h2>
+
+                                            <div class="ldgr-group-courses">
+                                                <ul class="ldgr-course-list">
+                                                    <li class="ldgr-course-item">
+                                                        <strong>
+                                                            <?php
+                                                            echo !empty($courses)
+                                                                ? esc_html(get_the_title($courses[0]))
+                                                                : "No Courses";
+                                                            ?>
+                                                        </strong>
+                                                    </li>
+                                                </ul>
+                                            </div>
+
+                                            <div class="gr-left">
+                                                <?php echo esc_html("$member_count team members"); ?>
+                                            </div>
+
+                                        </div>
+                                    </div>
+
+                                </div>
+                            </div>
+
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <p>No groups found for this team leader.</p>
+                    <?php endif; ?>
+
+                </div>
+
+            <?php endif; ?>
+
+        </div>
+    </div>
+
+
+
+    <script>
+        jQuery(document).ready(function($) {
+
+            // Open popup for individual reminder
+            // Send Individual Reminder 
+            // Bulk select all
+            var ajaxurl = "<?php echo esc_url(admin_url('admin-ajax.php')); ?>";
+
+            $("#bulk-select-all").on("change", function() {
+                $(".bulk-select-user").prop("checked", this.checked);
+            });
+            $(document).on("click", ".rfs-individual-email-btn", function() {
+                const userId = $(this).data("user-id");
+                const groupId = $(this).data("group-id");
+
+                const btn = $(this);
+                btn.text("Sending...").prop("disabled", true);
+
+                $.post(ajaxurl, {
+                    action: "rfs_send_individual_reminder",
+                    user_id: userId,
+                    group_id: groupId
+                }, function(response) {
+                    btn.text("Sent ✔").prop("disabled", false);
+                    setTimeout(() => btn.text("Send Reminder"), 2000);
+                });
+            });
+
+
+
+
+            // Bulk send reminder button
+            // BULK REMINDER 
+            $("#bulk-email-btn-team-management").on("click", function() {
+                const selectedUsers = [];
+
+                $(".bulk-select-user:checked").each(function() {
+                    selectedUsers.push($(this).data("user-id"));
+                });
+
+                if (selectedUsers.length === 0) {
+                    alert("Please select at least one user.");
+                    return;
                 }
-            }
-            $group_names_str = !empty($group_titles) ? implode(', ', $group_titles) : '-';
 
-            // Course progress
-            $progress = '';
-            if ($lesson_id && function_exists('ld_course_progress')) {
-                $progress = do_shortcode("[ld_course_progress user_id='{$uid}' course_id='{$lesson_id}']");
-            }
+                const btn = $(this);
+                btn.text("Sending...").prop("disabled", true);
 
-            // Certificate link
-            $certificate = '';
-            if ($lesson_id && function_exists('ld_certificate_link')) {
-                $certificate = do_shortcode("[ld_certificate_link course_id='{$lesson_id}' user_id='{$uid}']");
-            }
+                $.post(ajaxurl, {
+                    action: "rfs_send_bulk_reminder",
+                    users: selectedUsers,
+                    group_id: "<?php echo $selected_group_id; ?>"
+                }, function(response) {
+                    btn.text("Sent ✔").prop("disabled", false);
+                    setTimeout(() => btn.text("Bulk Send Reminder"), 2000);
+                });
+            });
 
-            echo '<tr>';
-            echo '<td>' . esc_html($first_name . ' ' . $last_name) . '</td>';
-            echo '<td>' . esc_html($email) . '</td>';
-            echo '<td>' . esc_html($group_names_str) . '</td>';
-            echo '<td>' . $progress . '</td>';
-            echo '<td>' . $certificate . '</td>';
-            echo '</tr>';
+
+
+            // CLICK TO SORT
+            $("#wdm_group th.sorting").on("click", function() {
+
+                let table = $(this).parents("table");
+                let tbody = table.find("tbody");
+                let rows = tbody.find("tr").toArray();
+
+                let index = $(this).index();
+                let isAsc = $(this).hasClass("sort-asc");
+
+                // Remove previous sort classes
+                table.find("th").removeClass("sort-asc sort-desc");
+
+                // Add new sort class
+                $(this).addClass(isAsc ? "sort-desc" : "sort-asc");
+
+                rows.sort(function(a, b) {
+                    let A = $(a).children("td").eq(index).text().trim().toLowerCase();
+                    let B = $(b).children("td").eq(index).text().trim().toLowerCase();
+
+                    if ($.isNumeric(A) && $.isNumeric(B)) {
+                        A = Number(A);
+                        B = Number(B);
+                    }
+
+                    if (isAsc) {
+                        return A < B ? 1 : -1; // DESC
+                    } else {
+                        return A > B ? 1 : -1; // ASC
+                    }
+                });
+
+                $.each(rows, function(_, row) {
+                    tbody.append(row);
+                });
+            });
+
+
+        });
+    </script>
+    <style>
+        .ldgr-top-banner {
+            margin-bottom: 20px;
         }
 
-        echo '</tbody>';
-        echo '</table>';
-    } else {
-        echo '<p>No team members found.</p>';
-    }
+        /* Default icon on load */
+        #wdm_group th.sorting {
+            background-image: url('data:image/svg+xml;utf8,<svg fill="%23999" height="14" viewBox="0 0 24 24" width="14" xmlns="http://www.w3.org/2000/svg"><path d="M7 14l5-5 5 5z"/></svg>');
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            cursor: pointer;
+        }
 
+        /* Ascending */
+        #wdm_group th.sorting_asc {
+            background-image: url('data:image/svg+xml;utf8,<svg fill="%23007bff" height="14" viewBox="0 0 24 24" width="14" xmlns="http://www.w3.org/2000/svg"><path d="M7 14l5-5 5 5z"/></svg>');
+        }
+
+        /* Descending */
+        #wdm_group th.sorting_desc {
+            background-image: url('data:image/svg+xml;utf8,<svg fill="%23007bff" height="14" viewBox="0 0 24 24" width="14" xmlns="http://www.w3.org/2000/svg"><path d="M7 10l5 5 5-5z"/></svg>');
+        }
+    </style>
+
+
+<?php
     return ob_get_clean();
 });

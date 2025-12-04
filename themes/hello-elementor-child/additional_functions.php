@@ -223,6 +223,31 @@ function course_gallery_metabox_callback($post)
 <?php
 }
 
+
+/**
+ * Get company logo OR group thumbnail.
+ *
+ * @param int $group_id
+ * @return string  URL of image
+ */
+function get_group_logo_or_thumbnail($group_id)
+{
+
+    // 1. Company logo (user meta)
+    $company_logo = get_user_meta(get_current_user_id(), 'company_logo', true);
+
+    if (! empty($company_logo)) {
+        return esc_url($company_logo);
+    }
+
+    // 2. Group thumbnail
+    $thumb_id  = get_post_thumbnail_id($group_id);
+    $thumb_url = $thumb_id ? wp_get_attachment_image_url($thumb_id, 'full') : '';
+
+    return esc_url($thumb_url);
+}
+
+
 // Save metabox data
 add_action('save_post', 'save_course_gallery_metabox');
 
@@ -968,8 +993,6 @@ function rfs_fetch_email_content_by_status()
         ? (int) $group_settings['course_not_completed_reminder_days']
         : $global_not_completed_days;
     // $not_completed_days = 1;
-    // var_dump($not_completed_days);
-    // var_dump($not_started_days);
 
 
     // $not_started_sub = 'not started subject';
@@ -1088,8 +1111,10 @@ function rfs_send_individual_user_email($user_id, $group_id, $subject, $body)
     $course_title = get_the_title($course);
 
     // Get group thumbnail 
+
     $thumbnail_id = get_post_thumbnail_id($group_id);
-    $thumbnail_url = $thumbnail_id ? wp_get_attachment_image_url($thumbnail_id, 'full') : '';
+    //$thumbnail_url = $thumbnail_id ? wp_get_attachment_image_url($thumbnail_id, 'full') : '';
+    $thumbnail_url = get_group_logo_or_thumbnail($group_id);
 
     $replacements = [
         '{group_id}' => $group_id,
@@ -1116,6 +1141,13 @@ function rfs_send_individual_user_email($user_id, $group_id, $subject, $body)
         </head>
         <body style="margin: 0; padding: 0; font-family: Arial, sans-serif;">
             <div style="max-width: 600px; margin: 0 auto; padding: 20px;">';
+    // Add group thumbnail if it exists
+    if ($thumbnail_url) {
+        $email_body .= '
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <img src="' . esc_url($thumbnail_url) . '" alt="' . esc_attr($group->post_title ?? '') . '" style="max-width: 100%; height: auto; max-height: 200px;" />
+                </div>';
+    }
     if (!empty($course_permalink)) {
         $email_body .= '
                                     <div style="text-align:center; margin-bottom:20px;">
@@ -1125,13 +1157,7 @@ function rfs_send_individual_user_email($user_id, $group_id, $subject, $body)
                                     </div>';
     }
 
-    // Add group thumbnail if it exists
-    if ($thumbnail_url) {
-        $email_body .= '
-                <div style="text-align: center; margin-bottom: 20px;">
-                    <img src="' . esc_url($thumbnail_url) . '" alt="' . esc_attr($group->post_title ?? '') . '" style="max-width: 100%; height: auto; max-height: 200px;" />
-                </div>';
-    }
+
 
     $email_body .= '
                 <div style="background: #ffffff; padding: 20px;">
@@ -1182,21 +1208,6 @@ function rfs_send_individual_user_email($user_id, $group_id, $subject, $body)
     return $sent;
 }
 
-// add_action('wp_footer', function () {
-
-//     $courses = learndash_group_enrolled_courses(6259);
-
-
-//     if (empty($courses)) {
-//         return false;
-//     }
-
-//     $course = $courses[0]; // Get the first enrolled course for variable replacement
-//     // get permalink of course
-//     $course_permalink = get_permalink($course);
-//     var_dump($course);
-//     var_dump($course_permalink);
-// });
 
 /**
  * function to  add content before add to cart button   
@@ -1271,7 +1282,8 @@ function rfs_send_bulk_reminder_emails()
         $course_title = get_the_title($course);
 
         $thumbnail_id = get_post_thumbnail_id($group_id);
-        $thumbnail_url = $thumbnail_id ? wp_get_attachment_image_url($thumbnail_id, 'full') : '';
+        //$thumbnail_url = $thumbnail_id ? wp_get_attachment_image_url($thumbnail_id, 'full') : '';
+        $thumbnail_url = get_group_logo_or_thumbnail($group_id);
 
         // Prepare replacements
         $replacements = [
@@ -1308,14 +1320,7 @@ function rfs_send_bulk_reminder_emails()
                     </head>
                     <body style="margin: 0; padding: 0; font-family: Arial, sans-serif;">
                         <div style="max-width: 600px; margin: 0 auto; padding: 20px;">';
-        if (!empty($course_permalink)) {
-            $email_body .= '
-                                    <div style="text-align:center; margin-bottom:20px;">
-                                        <a href="' . esc_url($course_permalink) . '" style="display:inline-block; background:#1e73be; color:#ffffff; padding:10px 16px; text-decoration:none; border-radius:4px; font-weight:600;">
-                                            ' . esc_html($course_title) . '
-                                        </a>
-                                    </div>';
-        }
+
 
         // Add group thumbnail if it exists
         if ($thumbnail_url) {
@@ -1323,6 +1328,14 @@ function rfs_send_bulk_reminder_emails()
                             <div style="text-align: center; margin-bottom: 20px;">
                                 <img src="' . esc_url($thumbnail_url) . '" alt="' . esc_attr($group->post_title ?? '') . '" style="max-width: 100%; height: auto; max-height: 200px;" />
                             </div>';
+        }
+        if (!empty($course_permalink)) {
+            $email_body .= '
+                                    <div style="text-align:center; margin-bottom:20px;">
+                                        <a href="' . esc_url($course_permalink) . '" style="display:inline-block; background:#1e73be; color:#ffffff; padding:10px 16px; text-decoration:none; border-radius:4px; font-weight:600;">
+                                            ' . esc_html($course_title) . '
+                                        </a>
+                                    </div>';
         }
 
         $email_body .= '
@@ -1449,7 +1462,6 @@ function ldgr_save_email_settings_callback()
     // foreach ($fields as $field) {
     //     $data[$field] = sanitize_text_field($_POST[$field] ?? '');
     // }
-    // // var_dump($data);
     // // wp_die();
 
     // //  Option 1: Save in group meta (recommended for LD groups)
@@ -1535,8 +1547,7 @@ function ldgr_send_course_reminders_callback()
             ? (int) $group_settings['course_not_completed_reminder_days']
             : $global_not_completed_days;
         // $not_completed_days = 1;
-        // var_dump($not_completed_days);
-        // var_dump($not_started_days);
+
 
 
         // $not_started_sub = 'not started subject';
@@ -1707,7 +1718,9 @@ function ldgr_send_custom_email($user_id, $group_id, $subject, $body, $course_id
     //     }
     // }
     $thumbnail_id = get_post_thumbnail_id($group_id);
-    $thumbnail_url = $thumbnail_id ? wp_get_attachment_image_url($thumbnail_id, 'full') : '';
+    //$thumbnail_url = $thumbnail_id ? wp_get_attachment_image_url($thumbnail_id, 'full') : '';
+    $thumbnail_url = get_group_logo_or_thumbnail($group_id);
+
 
     $replacements = [
         '{group_id}' => $group_id,
@@ -1992,17 +2005,15 @@ add_filter('ldgr_group_email_message', function ($message, $extra_data) {
     if (!empty($extra_data['group_id'])) {
         $group_id = $extra_data['group_id'];
 
-        $no_image = plugins_url('assets/images/no_image.png', WDM_LDGR_PLUGIN_FILE);
-        $company_logo = get_user_meta(get_current_user_id(), 'company_logo', true) ?: $no_image;
-        $company_name = get_user_meta(get_current_user_id(), 'company_name', true);
+
 
         // Replace the placeholder with the actual group ID
         $message = str_replace('{group_id}', $group_id, $message);
 
         // Get group thumbnail
-        $thumbnail_id = get_post_thumbnail_id($group_id);
+        // $thumbnail_id = get_post_thumbnail_id($group_id);
         //$thumbnail_url = $thumbnail_id ? wp_get_attachment_image_url($thumbnail_id, 'full') : '';
-        $thumbnail_url = $company_logo;
+        $thumbnail_url = get_group_logo_or_thumbnail($group_id);
 
         if ($thumbnail_url) {
             // Group thumbnail HTML with proper styling
@@ -2057,9 +2068,7 @@ function rfs_sprout_invoice($order_id)
     if ($order->get_payment_method() !== 'sprout_invoices') {
         return;
     }
-    // echo '<pre>';
-    // var_dump($order);
-    // echo '</pre>';
+
     // Get WooCommerce order totals
     $order_total = $order->get_subtotal(); // Total after discounts
 
@@ -2136,53 +2145,53 @@ function rfs_sprout_invoice($order_id)
 
 
 // Fix LearnDash WooCommerce null array error in auto_complete_transaction
-add_filter('learndash_woocommerce_auto_complete_order', function ($enable, $order_id) {
-    if (!$enable || !$order_id) {
-        return $enable;
-    }
+// add_filter('learndash_woocommerce_auto_complete_order', function ($enable, $order_id) {
+//     if (!$enable || !$order_id) {
+//         return $enable;
+//     }
 
-    $order = wc_get_order($order_id);
-    if (!$order) {
-        return $enable;
-    }
-    var_dump($order_id);
+//     $order = wc_get_order($order_id);
+//     if (!$order) {
+//         return $enable;
+//     }
+//     // var_dump($order_id);
 
-    // Pre-validate all items to prevent null errors
-    foreach ($order->get_items() as $item) {
-        $product_id = $item->get_variation_id() > 0 ? $item->get_variation_id() : $item->get_product_id();
+//     // Pre-validate all items to prevent null errors
+//     foreach ($order->get_items() as $item) {
+//         $product_id = $item->get_variation_id() > 0 ? $item->get_variation_id() : $item->get_product_id();
 
-        var_dump($product_id);
-        if (!$product_id) {
-            continue;
-        }
+//         // var_dump($product_id);
+//         if (!$product_id) {
+//             continue;
+//         }
 
-        // Ensure meta exists and is properly formatted
-        $courses = get_post_meta($product_id, '_related_course', true);
-        $groups = get_post_meta($product_id, '_related_group', true);
-        var_dump($courses);
-        var_dump($groups);
-        var_dump('hehehere');
+//         // Ensure meta exists and is properly formatted
+//         $courses = get_post_meta($product_id, '_related_course', true);
+//         $groups = get_post_meta($product_id, '_related_group', true);
+//         // var_dump($courses);
+//         // var_dump($groups);
+//         var_dump('here');
 
-        // // Fix null or invalid data
-        // if (!is_array($courses)) {
-        //     if (empty($courses)) {
-        //         update_post_meta($product_id, '_related_course', array());
-        //     } else {
-        //         update_post_meta($product_id, '_related_course', array($courses));
-        //     }
-        // }
+//         // // Fix null or invalid data
+//         // if (!is_array($courses)) {
+//         //     if (empty($courses)) {
+//         //         update_post_meta($product_id, '_related_course', array());
+//         //     } else {
+//         //         update_post_meta($product_id, '_related_course', array($courses));
+//         //     }
+//         // }
 
-        // if (!is_array($groups)) {
-        //     if (empty($groups)) {
-        //         update_post_meta($product_id, '_related_group', array());
-        //     } else {
-        //         update_post_meta($product_id, '_related_group', array($groups));
-        //     }
-        // }
-    }
+//         // if (!is_array($groups)) {
+//         //     if (empty($groups)) {
+//         //         update_post_meta($product_id, '_related_group', array());
+//         //     } else {
+//         //         update_post_meta($product_id, '_related_group', array($groups));
+//         //     }
+//         // }
+//     }
 
-    return $enable;
-}, 5, 2); // Priority 5 to run before the main function
+//     return $enable;
+// }, 5, 2); // Priority 5 to run before the main function
 
 // Add to theme's functions.php temporarily
 // add_action('woocommerce_checkout_process', function () {
@@ -2640,6 +2649,75 @@ add_action('woocommerce_checkout_update_order_meta', function ($order_id) {
         update_user_meta($user_id, 'company_name', sanitize_text_field($_POST['company_name']));
     }
 });
+
+
+
+
+// ---------
+add_action('woocommerce_process_shop_order_meta', 'my_shop_order_save', 10);
+function my_shop_order_save($order_id)
+{
+    // die('ere1');
+    if (! is_admin()) {
+        return;
+    }
+
+    $order = wc_get_order($order_id);
+    if (!$order) {
+        return;
+    }
+
+    // Check if order status is being changed to completed
+    // if ($order->get_status() !== 'completed') {
+    //     return; // Do nothing unless the saved status is completed
+    // }
+
+    // Get user who placed the order
+    $user_id = $order->get_user_id();
+
+    if (!$user_id) {
+        return;
+    }
+
+    // Get LearnDash groups of that user
+    $group_ids = learndash_get_users_group_ids($user_id);
+    if (empty($group_ids)) {
+        return;
+    }
+
+    // die(var_dump($group_ids, $user_id));
+    return;
+
+    // Loop groups and notify group leaders
+    foreach ($group_ids as $group_id) {
+
+        $leaders = learndash_get_groups_administrators($group_id);
+
+        if (!empty($leaders)) {
+            foreach ($leaders as $leader_id) {
+
+                $leader = get_user_by('id', $leader_id);
+                if (!$leader || empty($leader->user_email)) continue;
+
+                $to = $leader->user_email;
+                $subject = "A Group Member's Order is Completed";
+                $message = "Hello,
+
+                A user (ID: {$user_id}) has had their order (#{$order_id}) marked as Completed.
+
+    Group ID: {$group_id}
+
+        Regards.";
+                $headers = ['Content-Type: text/plain; charset=UTF-8'];
+
+                wp_mail($to, $subject, $message, $headers);
+            }
+        }
+    }
+    // die(var_dump($post));
+    // fires when admin clicks "Save Order"
+}
+
 
 
 // ==========================sunder code ends ============

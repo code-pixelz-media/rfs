@@ -25,20 +25,20 @@ $teams = $wpdb->get_col("
 <div id="tab-1"
     class="tab-content <?php echo (! learndash_is_groups_hierarchical_enabled() || false !== $is_sub_group) ? 'current' : ''; ?>">
     <?php if ('on' === $is_fix_group_limit && ! $is_unlimited) : ?>
-    <div class="ldgr-fix-group-limit">
-        <div>
-            <span class="dashicons dashicons-warning"></span>
-        </div>
-        <div>
-            <p>
-                <span>
-                    <strong>
-                        <?php printf( /* translators: Group Label. */esc_html__('The number of users you can enroll in this %s is fixed', 'wdm_ld_group'), \LearnDash_Custom_Label::label_to_lower('group')); ?>
-                    </strong>
-                </span>
-            </p>
-            <p>
-                <?php
+        <div class="ldgr-fix-group-limit">
+            <div>
+                <span class="dashicons dashicons-warning"></span>
+            </div>
+            <div>
+                <p>
+                    <span>
+                        <strong>
+                            <?php printf( /* translators: Group Label. */esc_html__('The number of users you can enroll in this %s is fixed', 'wdm_ld_group'), \LearnDash_Custom_Label::label_to_lower('group')); ?>
+                        </strong>
+                    </span>
+                </p>
+                <p>
+                    <?php
                     echo wp_kses(
                         __(
                             'Removing users will not increase the <strong>"User Registrations Left"</strong>'
@@ -48,9 +48,9 @@ $teams = $wpdb->get_col("
                         ]
                     );
                     ?>
-            </p>
+                </p>
+            </div>
         </div>
-    </div>
     <?php endif; ?>
 
 
@@ -80,13 +80,13 @@ $teams = $wpdb->get_col("
                 <select id="team-filter">
                     <option value="">All Teams</option>
                     <?php if (!empty($teams)): ?>
-                    <?php foreach ($teams as $team): ?>
-                    <option value="<?php echo esc_attr($team); ?>">
-                        <?php echo esc_html($team); ?>
-                    </option>
-                    <?php endforeach; ?>
+                        <?php foreach ($teams as $team): ?>
+                            <option value="<?php echo esc_attr($team); ?>">
+                                <?php echo esc_html($team); ?>
+                            </option>
+                        <?php endforeach; ?>
                     <?php else: ?>
-                    <option value="">No Teams Found</option>
+                        <option value="">No Teams Found</option>
                     <?php endif; ?>
                 </select>
             </div>
@@ -122,223 +122,224 @@ $teams = $wpdb->get_col("
             </thead>
             <tbody>
                 <?php
-            // Put in a method.
-            $default = ['removal_request' => []];
+                // Put in a method.
+                $default = ['removal_request' => []];
 
-            if (! empty($users)) {
-                $removal_request['removal_request'] = maybe_unserialize(get_post_meta($group_id, 'removal_request', true));
-                $removal_request                    = array_filter($removal_request);
+                if (! empty($users)) {
+                    $removal_request['removal_request'] = maybe_unserialize(get_post_meta($group_id, 'removal_request', true));
+                    $removal_request                    = array_filter($removal_request);
 
-                $removal_request = wp_parse_args($removal_request, $default);
-                $removal_request = $removal_request['removal_request'];
+                    $removal_request = wp_parse_args($removal_request, $default);
+                    $removal_request = $removal_request['removal_request'];
 
-                $ldgr_reinvite_user  = get_option('ldgr_reinvite_user');
-                $reinvite_class_data = 'wdm-reinvite';
-                $reinvite_text_data  = apply_filters('wdm_change_reinvite_label', __('Re-Invite', 'wdm_ld_group'));
+                    $ldgr_reinvite_user  = get_option('ldgr_reinvite_user');
+                    $reinvite_class_data = 'wdm-reinvite';
+                    $reinvite_text_data  = apply_filters('wdm_change_reinvite_label', __('Re-Invite', 'wdm_ld_group'));
 
-                foreach ($users as $k => $value) {
-                    $user_data = get_user_by('id', $value);
-            ?>
-                <!--  sunder code starts  -->
-                <?php
-                    $user_id = $value;
+                    foreach ($users as $k => $value) {
+                        $user_data = get_user_by('id', $value);
+                ?>
+                        <!--  sunder code starts  -->
+                        <?php
+                        $user_id = $value;
 
-                    // 1. Get all course IDs in the group
-                    $group_courses = learndash_group_enrolled_courses($group_id);
+                        // 1. Get all course IDs in the group
+                        $group_courses = learndash_group_enrolled_courses($group_id);
 
-                    $show_button = false;
-                    $status_attr = '';
-                    $status_text = '';
-                    $certificate_links = [];
-                    $any_course_failed = false; // Track if any course has a failed quiz
-                    if (! empty($group_courses)) {
+                        $show_button = false;
+                        $status_attr = '';
+                        $status_text = '';
+                        $certificate_links = [];
+                        $any_course_failed = false; // Track if any course has a failed quiz
+                        if (! empty($group_courses)) {
 
-                        foreach ($group_courses as $course_id) {
-                            // Make sure user is actually enrolled in the course
-                            if (sfwd_lms_has_access($course_id, $user_id)) {
-
-
+                            foreach ($group_courses as $course_id) {
+                                // Make sure user is actually enrolled in the course
+                                if (sfwd_lms_has_access($course_id, $user_id)) {
 
 
 
-                                // 2. Get user course progress
-                                $course_progress = learndash_user_get_course_progress($user_id, $course_id);
 
-                                // 2. Get user course progress
-                                $course_progress = learndash_user_get_course_progress($user_id, $course_id);
 
-                                $course_completed = isset($course_progress['completed']) ? (bool) $course_progress['completed'] : false;
-                                // certificate section starts 
-                                $certificate_id = learndash_get_setting($course_id, 'certificate');
-                                $certificate_link = learndash_get_course_certificate_link($course_id, $user_id);
+                                    // 2. Get user course progress
+                                    $course_progress = learndash_user_get_course_progress($user_id, $course_id);
 
-                                // Collect certificates if course completed
-                                if ($course_completed && !empty($certificate_id) && !empty($certificate_link)) {
-                                    $certificate_links[] = [
-                                        'course_title' => get_the_title($course_id),
-                                        'link' => $certificate_link,
-                                    ];
-                                }
-                                // certificate section ends
+                                    // 2. Get user course progress
+                                    $course_progress = learndash_user_get_course_progress($user_id, $course_id);
 
-                                // quiz section starts
-                                $quizzes = learndash_get_course_quiz_list($course_id);
-                                // $quiz_id = $q
-                                // var_dump($quizzes);
-                                $all_quizzes_passed = true;
-                                if (!empty($quizzes)) {
-                                    foreach ($quizzes as $quiz_id) {
-                                        // var_dump();
-                                        $quiz_status = is_user_pass_quiz($user_id, $quiz_id['id'], $course_id);
+                                    $course_completed = isset($course_progress['completed']) ? (bool) $course_progress['completed'] : false;
+                                    // certificate section starts 
+                                    $certificate_id = learndash_get_setting($course_id, 'certificate');
+                                    $certificate_link = learndash_get_course_certificate_link($course_id, $user_id);
 
-                                        if ($quiz_status === false) {
-                                            $all_quizzes_passed = false;
-                                            $any_course_failed = true; // Mark that a failure occurred
-                                            break;
+                                    // Collect certificates if course completed
+                                    if ($course_completed && !empty($certificate_id) && !empty($certificate_link)) {
+                                        $certificate_links[] = [
+                                            'course_title' => get_the_title($course_id),
+                                            'link' => $certificate_link,
+                                        ];
+                                    }
+                                    // certificate section ends
+
+                                    // quiz section starts
+                                    $quizzes = learndash_get_course_quiz_list($course_id);
+                                    // $quiz_id = $q
+                                    // var_dump($quizzes);
+                                    $all_quizzes_passed = true;
+                                    if (!empty($quizzes)) {
+                                        foreach ($quizzes as $quiz_id) {
+                                            // var_dump();
+                                            $quiz_status = is_user_pass_quiz($user_id, $quiz_id['id'], $course_id);
+
+                                            if ($quiz_status === false) {
+                                                $all_quizzes_passed = false;
+                                                $any_course_failed = true; // Mark that a failure occurred
+                                                break;
+                                            }
                                         }
                                     }
-                                }
-                                // var_dump($user_id, $quiz_id, $course_id);
-                                // var_dump
-                                // var_dump($all_quizzes_passed);
+                                    // var_dump($user_id, $quiz_id, $course_id);
+                                    // var_dump
+                                    // var_dump($all_quizzes_passed);
 
-                                // quiz section ends
-
+                                    // quiz section ends
 
 
-                                $percentage = isset($course_progress['percentage']) ? (int) $course_progress['percentage'] : 0;
-                                $completed  = isset($course_progress['completed']) ? (bool) $course_progress['completed'] : false;
 
-                                $status = isset($course_progress['status']) ? $course_progress['status'] : 'unknown';
+                                    $percentage = isset($course_progress['percentage']) ? (int) $course_progress['percentage'] : 0;
+                                    $completed  = isset($course_progress['completed']) ? (bool) $course_progress['completed'] : false;
 
-                                if ($status == "not_started") {
-                                    // User has NOT started at least one course
-                                    $show_button = true;
-                                    $status_attr = 'not_started';
-                                    $status_text = 'Not Started';
-                                    break;
-                                } elseif ($status == "in_progress") {
-                                    // User has started but NOT completed
-                                    $show_button = true;
-                                    $status_attr = 'in_progress';
-                                    $status_text = 'Started';
-                                    // We don't break here, in case we find a "not_started" later — but if you prefer first match, you can break.
-                                } elseif ($status == 'completed' && !$any_course_failed) {
-                                    // Only set to completed_passed if no failures yet
-                                    $status_attr = 'completed_passed';
-                                    $status_text = 'Completed and Passed';
+                                    $status = isset($course_progress['status']) ? $course_progress['status'] : 'unknown';
+
+                                    if ($status == "not_started") {
+                                        // User has NOT started at least one course
+                                        $show_button = true;
+                                        $status_attr = 'not_started';
+                                        $status_text = 'Not Started';
+                                        break;
+                                    } elseif ($status == "in_progress") {
+                                        // User has started but NOT completed
+                                        $show_button = true;
+                                        $status_attr = 'in_progress';
+                                        $status_text = 'Started';
+                                        // We don't break here, in case we find a "not_started" later — but if you prefer first match, you can break.
+                                    } elseif ($status == 'completed' && !$any_course_failed) {
+                                        // Only set to completed_passed if no failures yet
+                                        $status_attr = 'completed_passed';
+                                        $status_text = 'Completed and Passed';
+                                    }
                                 }
                             }
+                            // Override status if any course has a failed quiz
+                            if ($any_course_failed && $status_attr != 'not_started' && $status_attr != 'in_progress') {
+                                $show_button = false;
+                                $status_attr = 'completed';
+                                $status_text = 'Completed and Failed';
+                            }
                         }
-                        // Override status if any course has a failed quiz
-                        if ($any_course_failed && $status_attr != 'not_started' && $status_attr != 'in_progress') {
-                            $show_button = false;
-                            $status_attr = 'completed';
-                            $status_text = 'Completed and Failed';
-                        }
-                    }
 
-                    ?>
-                <!--  sunder code ends  -->
-                <!-- <tr> -->
-                <!-- <tr data-status="<?php //echo esc_attr($status_attr); 
-                                            ?>"> -->
-                <tr data-status="<?php echo esc_attr($status_attr); ?>"
-                    data-team="<?php echo esc_attr(get_user_meta($value, 'team', true)); ?>">
-                    <td class="select_action">
-                        <input type="checkbox" name="bulk_select" data-user_id="<?php echo esc_html($value); ?>"
-                            data-group_id="<?php echo esc_html($group_id); ?>">
-                    </td>
-                    <td data-title="Name">
-                        <p>
-                            <?php
-                                echo esc_html(get_user_meta($value, 'first_name', true) . ' ' . get_user_meta($value, 'last_name', true));
-
-                                // Check team_leader checkbox meta
-                                $team_leader = get_user_meta($value, 'team_leader', true);
-
-                                if (! empty($team_leader)) {
-                                    echo ' <span class="team-pill">Team Leader</span>';
-                                }
-                                ?>
-                        </p>
-                    </td>
-
-                    <td data-title="Email">
-                        <p><?php echo esc_html($user_data->user_email); ?></p>
-                    </td>
-                    <?php
-                        if (! in_array($value, $removal_request)) {
-                            $class_data = 'wdm_remove_user';
-                            $text_data  = __('Remove', 'wdm_ld_group');
-                        } else {
-                            $class_data = 'request_sent';
-                            $text_data  = __('Request sent', 'wdm_ld_group');
-                        }
                         ?>
-                    <td data-title="Team">
-                        <p class="team"><?php echo esc_html(get_user_meta($value, 'team', true)); ?></p>
-                    </td>
-                    <td data-title="Status">
-                        <p class="user_progress_status"><?php echo $status_text ?: ''; ?></p>
-                    </td>
-                    <td data-title="Certificate">
-                        <?php if (!empty($certificate_links)) : ?>
-                        <?php foreach ($certificate_links as $cert) : ?>
-                        <a href="<?php echo esc_url($cert['link']); ?>" target="_blank"
-                            title="<?php echo esc_attr('Download certificate for ' . $cert['course_title']); ?>">
-                            <span class="ld-icon ld-icon-certificate"></span>
-                        </a>
-                        <?php endforeach; ?>
-                        <?php else : ?>
-                        <!-- <em>No certificates yet</em> -->
-                        <?php endif; ?>
-                    </td>
-                    <td data-title="Send reminder" class="ldgr-actions">
-                        <!-- sunder code starts  -->
-                        <?php
-                            if ($show_button) : ?>
-                        <div class="rfs-user-email-container">
-                            <button class="rfs-individual-email-btn" data-user-id=<?php echo esc_attr($user_id); ?>
-                                data-status="<?php echo esc_attr($status_attr); ?>"
-                                data-group-id="<?php echo intval($group_id); ?>">
-                                <i class="fa-solid fa-envelope"></i> Send reminder
-                            </button>
+                        <!--  sunder code ends  -->
+                        <!-- <tr> -->
+                        <!-- <tr data-status="<?php //echo esc_attr($status_attr); 
+                                                ?>"> -->
+                        <tr data-status="<?php echo esc_attr($status_attr); ?>"
+                            data-team="<?php echo esc_attr(get_user_meta($value, 'team', true)); ?>">
+                            <td class="select_action">
+                                <input type="checkbox" name="bulk_select" data-user_id="<?php echo esc_html($value); ?>"
+                                    data-group_id="<?php echo esc_html($group_id); ?>">
+                            </td>
+                            <td data-title="Name">
+                                <p>
+                                    <?php
+                                    echo esc_html(get_user_meta($value, 'first_name', true) . ' ' . get_user_meta($value, 'last_name', true));
 
-                        </div>
+                                    // Check team_leader checkbox meta
+                                    $team_leader = get_user_meta($value, 'team_leader', true);
 
-                        <!-- sunder code ends  -->
-                        <?php endif; ?>
-                    </td>
-                    <td data-title="Remove" class="ldgr-actions">
+                                    if (! empty($team_leader)) {
+                                        echo ' <span class="team-pill">Team Leader</span>';
+                                    }
+                                    ?>
+                                </p>
+                            </td>
 
-                        <?php if ('on' == $ldgr_reinvite_user) { ?>
-                        <a href="#" data-user_id="<?php echo esc_html($value); ?>"
-                            data-group_id="<?php echo esc_html($group_id); ?>"
-                            class="<?php echo esc_html($reinvite_class_data); ?> button">
-                            <i class="fa-solid fa-envelope-open"></i> <?php echo esc_html($reinvite_text_data); ?>
-                        </a>
+                            <td data-title="Email">
+                                <p><?php echo esc_html($user_data->user_email); ?></p>
+                            </td>
+                            <?php
+                            if (! in_array($value, $removal_request)) {
+                                $class_data = 'wdm_remove_user';
+                                $text_data  = __('Remove', 'wdm_ld_group');
+                            } else {
+                                $class_data = 'request_sent';
+                                $text_data  = __('Request sent', 'wdm_ld_group');
+                            }
+                            ?>
+                            <td data-title="Team">
+                                <p class="team"><?php echo esc_html(get_user_meta($value, 'team', true)); ?></p>
+                            </td>
+                            <td data-title="Status">
+                                <p class="user_progress_status"><?php echo $status_text ?: ''; ?></p>
+                            </td>
+                            <td data-title="Certificate">
+                                <?php if (!empty($certificate_links)) : ?>
+                                    <?php foreach ($certificate_links as $cert) : ?>
+                                        <a href="<?php echo esc_url($cert['link']); ?>" target="_blank"
+                                            title="<?php echo esc_attr('Download certificate for ' . $cert['course_title']); ?>">
+                                            <span class="ld-icon ld-icon-certificate"></span>
+                                        </a>
+                                    <?php endforeach; ?>
+                                <?php else : ?>
+                                    <!-- <em>No certificates yet</em> -->
+                                <?php endif; ?>
+                            </td>
+                            <td data-title="Send Reminder" class="ldgr-actions">
 
-                        <?php } ?>
-                        <?php if (apply_filters('wdm_ldgr_remove_user_button', true, $value, $group_id)) { ?>
-                        <a href="#" data-user_id="<?php echo esc_attr($value); ?>"
-                            data-group_id="<?php echo esc_attr($group_id); ?>"
-                            data-nonce=<?php echo esc_attr(wp_create_nonce('ldgr_nonce_remove_user')); ?>
-                            class="<?php echo esc_attr($class_data); ?> button">
-                            <i class="fa-solid fa-trash-can"></i> <?php echo esc_html($text_data); ?>
-                        </a>
-                        <?php } ?>
-                        <?php do_action('ldgr_group_row_action', $value, $group_id); ?>
-                        <span class="dashicons dashicons-update spin hide"></span>
+                                <?php if ($show_button) : ?>
 
-                    </td>
+                                    <div class="rfs-user-email-container">
+                                        <button class="rfs-individual-email-btn" data-user-id=<?php echo esc_attr($user_id); ?>
+                                            data-status="<?php echo esc_attr($status_attr); ?>"
+                                            data-group-id="<?php echo intval($group_id); ?>">
+                                            <i class="fa-solid fa-envelope"></i> Send reminder
+                                        </button>
+
+                                    </div>
+
+                                <?php endif; ?>
+
+                            </td>
+
+                            <td data-title="Remove" class="ldgr-actions">
+
+                                <?php if ('on' == $ldgr_reinvite_user) { ?>
+                                    <a href="#" data-user_id="<?php echo esc_html($value); ?>"
+                                        data-group_id="<?php echo esc_html($group_id); ?>"
+                                        class="<?php echo esc_html($reinvite_class_data); ?> button">
+                                        <i class="fa-solid fa-envelope-open"></i> <?php echo esc_html($reinvite_text_data); ?>
+                                    </a>
+
+                                <?php } ?>
+                                <?php if (apply_filters('wdm_ldgr_remove_user_button', true, $value, $group_id)) { ?>
+                                    <a href="#" data-user_id="<?php echo esc_attr($value); ?>"
+                                        data-group_id="<?php echo esc_attr($group_id); ?>"
+                                        data-nonce=<?php echo esc_attr(wp_create_nonce('ldgr_nonce_remove_user')); ?>
+                                        class="<?php echo esc_attr($class_data); ?> button">
+                                        <i class="fa-solid fa-trash-can"></i> <?php echo esc_html($text_data); ?>
+                                    </a>
+                                <?php } ?>
+                                <?php do_action('ldgr_group_row_action', $value, $group_id); ?>
+                                <span class="dashicons dashicons-update spin hide"></span>
+
+                            </td>
 
 
-                </tr>
+                        </tr>
                 <?php
+                    }
                 }
-            }
-            ?>
+                ?>
             </tbody>
         </table>
     </div>
